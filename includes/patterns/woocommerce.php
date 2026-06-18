@@ -59,6 +59,7 @@ return [
 	'is_vat_' => 'WooCommerce',
 	'limit_usage_to_' => 'WooCommerce',
     'manageedit-product' => 'WooCommerce',
+	'manual_payment_methods_updating' => 'WooCommerce',
 	'maximum_amount' => 'WooCommerce',
 	'minimum_amount' => 'WooCommerce',
     'note_group' => 'WooCommerce',
@@ -67,6 +68,7 @@ return [
     'pa_' => 'WooCommerce',
     'paying_customer' => 'WooCommerce',
     'pricelist_id' => 'WooCommerce',
+	'processors_updating' => 'WooCommerce',
     'product' => 'WooCommerce',
 	'product_ids' => 'WooCommerce',
     'ptk_patterns' => 'WooCommerce',
@@ -186,6 +188,9 @@ return [
     'update_empty_invoice_number_count' => 'WebToffee WooCommerce PDF Invoices',
 	'wt_' => 'WebToffee WooCommerce PDF Invoices',
 	'wcpdf_' => 'WebToffee WooCommerce PDF Invoices',
+	
+	/** ================= WooCommerce Price Based on Country ================= */
+	'_wcpay_feature_customer_multi_currency' => 'WooCommerce Price Based on Country',
 	
 	/** ================= WooCommerce Stripe Gateway ================= */
 	'wc_stripe_' => 'Stripe Gateway',

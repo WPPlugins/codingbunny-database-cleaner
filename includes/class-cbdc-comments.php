@@ -635,6 +635,8 @@ trait CBDC_Admin_Comments
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('comments');
 
         $filter_options = [
             'all' => __('All comments', 'codingbunny-database-cleaner'),

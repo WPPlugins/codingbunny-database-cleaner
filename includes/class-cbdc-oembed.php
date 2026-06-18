@@ -643,6 +643,8 @@ trait CBDC_Admin_OembedCache
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('oembed');
 
         $filter_options = [
             'all' => __('All oEmbed caches', 'codingbunny-database-cleaner'),

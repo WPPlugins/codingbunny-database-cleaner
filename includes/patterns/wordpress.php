@@ -141,6 +141,7 @@ return [
     'nickname' => 'WordPress',
 
     'odnoklassniki' => 'WordPress',
+	'oembed_' => 'WordPress',
 	'order' => 'WordPress',
 	'origin' => 'WordPress',
 

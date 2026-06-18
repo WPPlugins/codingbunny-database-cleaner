@@ -765,6 +765,8 @@ trait CBDC_Admin_ActionScheduler_Logs
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('as-logs');
 
         $filter_options = [
             'all' => __('All logs', 'codingbunny-database-cleaner'),

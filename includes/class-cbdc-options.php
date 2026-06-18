@@ -1050,6 +1050,8 @@ trait CBDC_Admin_Options
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('options');
 
         $filter_options = [
             'all' => __('All options', 'codingbunny-database-cleaner'),

@@ -944,6 +944,8 @@ trait CBDC_Admin_Postmeta
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('postmeta');
 
         $filter_options = [
             'all' => __('All post meta', 'codingbunny-database-cleaner'),

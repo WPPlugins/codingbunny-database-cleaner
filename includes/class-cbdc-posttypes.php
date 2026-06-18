@@ -610,6 +610,8 @@ trait CBDC_Admin_Posttypes
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('posttypes');
 
         $filter_options = [
             'all' => __('All post types', 'codingbunny-database-cleaner'),

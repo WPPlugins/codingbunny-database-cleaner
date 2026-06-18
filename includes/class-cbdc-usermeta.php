@@ -921,6 +921,8 @@ trait CBDC_Admin_Usermeta
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('usermeta');
 
         $filter_options = [
             'all' => __('All user meta', 'codingbunny-database-cleaner'),

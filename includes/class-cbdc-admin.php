@@ -6,6 +6,7 @@ if (!defined('ABSPATH')) {
 class CBDC_Admin
 {
     use CBDC_Admin_Helpers;
+	use CBDC_Admin_Notice_Builder;
     use CBDC_Admin_Tables;
     use CBDC_Admin_Options;
     use CBDC_Admin_Postmeta;

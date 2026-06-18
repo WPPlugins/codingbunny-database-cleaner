@@ -501,6 +501,8 @@ trait CBDC_Admin_Posts
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('posts');
 
         $filter_options = [
             'all' => __('All posts', 'codingbunny-database-cleaner'),

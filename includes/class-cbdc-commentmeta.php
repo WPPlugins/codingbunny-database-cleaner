@@ -563,15 +563,6 @@ trait CBDC_Admin_Commentmeta
         return array_values(array_unique(array_filter($origins)));
     }
 
-    /**
-     * Returns true when at least one of the given origins is currently installed
-     * (active plugin or active theme) for the given meta_key.
-     *
-     * @param string[]             $origins List of origin labels.
-     * @param array<string, mixed> $row     Enriched commentmeta row (used for meta_key lookup).
-     *
-     * @return bool
-     */
     protected function is_any_commentmeta_origin_installed(array $origins, array $row)
     {
         if (!function_exists('cbdc_is_origin_installed')) {
@@ -886,6 +877,8 @@ trait CBDC_Admin_Commentmeta
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('commentmeta');
 
         $filter_options = [
             'all' => __('All comment meta', 'codingbunny-database-cleaner'),

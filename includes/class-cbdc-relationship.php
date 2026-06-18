@@ -1003,6 +1003,8 @@ trait CBDC_Admin_Term_Relationships
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('term-relationships');
 
         $filter_options = [
             'all' => __('All relationships', 'codingbunny-database-cleaner'),

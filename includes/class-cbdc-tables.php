@@ -982,6 +982,8 @@ trait CBDC_Admin_Tables
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('tables');
 
         $filter_options = [
             'all' => __('All tables', 'codingbunny-database-cleaner'),

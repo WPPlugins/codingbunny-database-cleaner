@@ -13,6 +13,9 @@ return [
     /** === A === */
     /** ================= Accessibility Widget by OneTap ================= */
     'onetap_' => 'Accessibility Widget by OneTap',
+	
+    /** ================= ACPT ================= */
+    'acpt_' => 'ACPT',
 
     /** ================= Action Scheduler ================= */
     'action_scheduler_' => 'Action Scheduler',
@@ -40,7 +43,8 @@ return [
     'cpac_' => 'Admin Columns',
 
     /** ================= Advanced Custom Fields ================= */
-    'acf_' => ['Advanced Custom Fields', 'Secure Custom Fields'],
+    '_acf_' => ['Advanced Custom Fields', 'Secure Custom Fields'],
+	'acf_' => ['Advanced Custom Fields', 'Secure Custom Fields'],
     'acf-' => ['Advanced Custom Fields', 'Secure Custom Fields'],
     'acf_pro_' => ['Advanced Custom Fields', 'Secure Custom Fields'],
     'acf-taxonomy' => ['Advanced Custom Fields', 'Secure Custom Fields'],
@@ -101,12 +105,6 @@ return [
 
     /** ================= BBQ Firewall ================= */
     'bbq_' => 'BBQ Firewall',
-
-    /** ================= Beaver Builder ================= */
-    'fl-builder' => 'Beaver Builder',
-    'fl_' => 'Beaver Builder',
-    'fl_builder_' => 'Beaver Builder',
-    'theme_mods_beaverbuilder-theme' => 'Beaver Builder Theme',
 	
     /** ================= BeRocket Plugins ================= */
 	'berocket_' => [
@@ -138,15 +136,9 @@ return [
     'borlabs_' => 'Borlabs Cookie',
     'borlabs_cookie_' => 'Borlabs Cookie',
 
-    /** ================= Breakdance ================= */
-    'breakdance_' => 'Breakdance',
-
     /** ================= Brevo (Sendinblue) ================= */
     'brevo_' => 'Brevo (Sendinblue)',
     'sendinblue_' => 'Brevo (Sendinblue)',
-
-    /** ================= Bricks Builder ================= */
-    'bricks_' => 'Bricks Builder',
 
     /** ================= Broken Link Checker ================= */
     'blc_' => 'Broken Link Checker',
@@ -238,9 +230,6 @@ return [
 
     /** ================= Disable Comments ================= */
     'disable_comment_' => 'Disable Comments',
-	
-    /** ================= Divi ================= */
-    'et_divi' => 'Divi',
 
     /** ================= Download Manager ================= */
     '_wpdm_' => 'Download Manager',
@@ -263,19 +252,6 @@ return [
     /** ================= Easy WP SMTP ================= */
     'easy_wp_smtp_' => 'Easy WP SMTP',
 
-    /** ================= Elementor ================= */
-    '_elementor_' => 'Elementor',
-    '_e_welcome_popover_displayed' => 'Elementor',
-	'e_events' => 'Elementor',
-    'e_editor' => 'Elementor',
-	'e_global_class' => 'Elementor',
-    'e_notes' => 'Elementor',
-    'e_submissions' => 'Elementor',
-	'e-floating-buttons' => 'Elementor Pro',
-    'elementor' => 'Elementor',
-    'elementor_' => 'Elementor',
-    'elementor_pro_' => 'Elementor Pro',
-
     /** ================= ElementsKit Elementor Addon ================= */
     'elementskit-lite_' => 'ElementsKit Elementor Addon',
 
@@ -295,6 +271,9 @@ return [
 	'exactdn_' => 'EWWW Image Optimizer',
 
     /** === F === */
+    /** ================= Featured Image from URL ================= */
+    'fifu_' => 'Featured Image from URL',
+	
     /** ================= FiboSearch ================= */
     'dgwt_wcas_' => 'FiboSearch',
 
@@ -545,6 +524,9 @@ return [
     'ninjafirewall_' => 'NinjaFirewall',
     'ninja_forms_' => 'Ninja Forms',
     'ninja_tables_' => 'Ninja Tables',
+	
+    /** ================= Novamira ================= */
+    'novamira_' => 'Novamira',
 
     /** === O === */
     /** ================= OptinMonster ================= */
@@ -680,6 +662,9 @@ return [
 
     /** ================= ShipStation ================= */
     'wc_shipstation_' => 'ShipStation',
+	
+    /** ================= Simple Lightbox ================= */
+    'slb_' => 'Simple Lightbox',
 
     /** ================= ShortPixel ================= */
     '_shortpixel_' => 'ShortPixel',
@@ -729,6 +714,17 @@ return [
     'smush_' => 'Smush',
     'wp-smush' => 'Smush',
 
+    /** ================= Social Media and Share Icons ================= */
+    'adding_tags' => 'Social Media and Share Icons',
+	'analyst_accounts_data' => 'Social Media and Share Icons',
+	'analyst_cache' => 'Social Media and Share Icons',
+	'sfsi_' => 'Social Media and Share Icons',
+	'show_new_notification' => 'Social Media and Share Icons',
+	'show_notification' => 'Social Media and Share Icons',
+	'show_premium_cumulative_count_notification' => 'Social Media and Share Icons',
+	'show_premium_notification' => 'Social Media and Share Icons',
+	'_tifm_' => 'Social Media and Share Icons',
+	
     /** ================= Social Snap ================= */
     'socialsnap_' => 'Social Snap',
 

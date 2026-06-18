@@ -888,6 +888,8 @@ trait CBDC_Admin_ActionScheduler
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('action-scheduler');
 
         $filter_options = [
             'all' => __('All action scheduler', 'codingbunny-database-cleaner'),

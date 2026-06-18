@@ -562,6 +562,8 @@ trait CBDC_Admin_Transients
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('transients');
 
         $filter_options = [
             'all' => __('All transients', 'codingbunny-database-cleaner'),

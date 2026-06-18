@@ -931,6 +931,8 @@ trait CBDC_Admin_Termmeta
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('termmeta');
 
         $filter_options = [
             'all' => __('All term meta', 'codingbunny-database-cleaner'),

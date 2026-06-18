@@ -545,6 +545,8 @@ trait CBDC_Admin_Cron
             '</p>';
         echo '</div>';
         echo '</details>';
+		
+		$this->render_tab_summary_notice('cron');
 
         $filter_options = [
             'all' => __('All cron jobs', 'codingbunny-database-cleaner'),
