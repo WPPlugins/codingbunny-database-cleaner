@@ -4,7 +4,7 @@ Tags: database, clean, optimize, performance, schedule
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.0
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,11 @@ Yes. Results are paginated and queries are optimized for performance. On very la
 PHP 8.2 or later.
 
 == Changelog ==
+
+= 1.2.1 – 06/28/2026 =
+* Improved: new recognizable plugins have been added.
+* Fix: the association of a plugin options from WP Accessibility to WP Armour has been corrected.
+* Fix: the association of Bricks prefixes has been corrected.
 
 = 1.2.0 – 06/18/2026 =
 * New: added summary messages for a better user experience.

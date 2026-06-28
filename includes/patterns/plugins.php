@@ -104,7 +104,7 @@ return [
     'backwpup_' => 'BackWPup',
 
     /** ================= BBQ Firewall ================= */
-    'bbq_' => 'BBQ Firewall',
+    'bbq_' => ['BBQ Firewall', 'BBQ Pro'],
 	
     /** ================= BeRocket Plugins ================= */
 	'berocket_' => [
@@ -122,9 +122,6 @@ return [
 	
     /** ================= BetterDocs ================= */
     'betterdocs_' => 'BetterDocs',
-	
-    /** ================= BlogVault Backup & Staging ================= */
-    'bv_' => 'BlogVault Backup & Staging',
 
     /** ================= BookingPress ================= */
     'bookingpress_' => 'BookingPress',
@@ -167,17 +164,17 @@ return [
     'ignore_code_snippets_' => 'Code Snippets',
 
     /** ================= CodingBunny Plugins ================= */
-    'cbio' => 'CodingBunny Image Optimizer',
+    'cbio' => ['CodingBunny Image Optimizer', 'CodingBunny Image Optimizer Lite'],
     'cbdc' => 'CodingBunny Database Cleaner',
     'cbbe_' => 'CodingBunny Bulk Edit for WooCommerce',
     'cbdc_' => 'CodingBunny Database Cleaner',
     'cbic_' => 'CodingBunny Image Cleaner',
-    'cbio_' => 'CodingBunny Image Optimizer',
+    'cbio_' => ['CodingBunny Image Optimizer', 'CodingBunny Image Optimizer Lite'],
     'cbiw_' => 'CodingBunny Image Watermarker',
     'cbllms_' => 'CodingBunny LLMs.txt Generator',
     'coding-bunny-bulk-edit' => 'CodingBunny Bulk Edit for WooCommerce',
-    'coding-bunny-image-optimizer' => 'CodingBunny Image Optimizer',
-    'coding_bunny_image_optimizer_' => 'CodingBunny Image Optimizer',
+    'coding-bunny-image-optimizer' => ['CodingBunny Image Optimizer', 'CodingBunny Image Optimizer Lite'],
+    'coding_bunny_image_optimizer_' => ['CodingBunny Image Optimizer', 'CodingBunny Image Optimizer Lite'],
     'codingbunny_mail_smtp_' => 'CodingBunny Mail SMTP',
     'codingbunny_smtp_' => 'CodingBunny Mail SMTP',
     'easy_duplicate_post_' => 'CodingBunny Easy Duplicate Post',
@@ -243,10 +240,13 @@ return [
 
     /** === E === */	
     /** ================= Easy Digital Downloads ================= */
+	'_edd_' => 'Easy Digital Downloads',
 	'edd_' => 'Easy Digital Downloads',
 	'edd-' => 'Easy Digital Downloads',
 	'edds_' => 'Easy Digital Downloads',
 	'download' => 'Easy Digital Downloads',
+	'_variable_pricing' => 'Easy Digital Downloads',
+	'_visibility' => 'Easy Digital Downloads',
 	'wpdb_edd_' => 'Easy Digital Downloads',
 	
     /** ================= Easy WP SMTP ================= */
@@ -265,6 +265,9 @@ return [
     /** ================= Events Manager ================= */
     'em_' => 'Events Manager',
     'events_manager_' => 'Events Manager',
+		
+	/** ================= EU Order Withdrawal Button for WooCommerce ================= */
+	'wwu_wb_' => 'EU Order Withdrawal Button for WooCommerce',
 
     /** ================= EWWW Image Optimizer ================= */
     'ewww_image_optimizer' => 'EWWW Image Optimizer',
@@ -295,7 +298,11 @@ return [
     'easy_fancybox_' => 'Firelight Lightbox',
 
     /** ================= Fluent Plugins ================= */
-    'fluent_cart' => 'Fluent Cart',
+    '__fluent_security_' => 'FluentAuth - Auth Security Plugin',
+	'fluent_auth_' => 'FluentAuth - Auth Security Plugin',
+	'fls_' => 'FluentAuth - Auth Security Plugin',
+	'widget_fluentform_' => ['FluentAuth - Auth Security Plugin', 'Fluent Forms'],
+	'fluent_cart' => 'Fluent Cart',
     'fluentcrm_' => 'FluentCRM',
     'ff_' => 'Fluent Forms',
     'fluentform_' => 'Fluent Forms',
@@ -381,6 +388,10 @@ return [
 	
     /** ================= Imsanity ================= */
     'imsanity_' => 'Imsanity',
+	
+    /** ================= Independent Analytics ================= */
+    'iawp_' => ['Independent Analytics', 'Independent Analytics Pro'],
+	'independent_analytics_' => ['Independent Analytics', 'Independent Analytics Pro'],
 
     /** ================= iThemes Security ================= */
     'ithemes-security' => 'iThemes Security',
@@ -451,9 +462,14 @@ return [
     /** ================= MailPoet ================= */
     'mailpoet_' => 'MailPoet',
 
-    /** ================= MainWP ================= */
-    'mainwp_' => 'MainWP',
-    'mwp_' => 'MainWP',
+    /** ================= MainWP Child ================= */
+    'mainwp_' => 'MainWP Child',
+    'mwp_' => 'MainWP Child',
+	'html-regression-track-admin-assets' => 'MainWP Child',
+	
+    /** ================= MalCare WordPress Security Plugin ================= */
+    'mcredirect' => 'MalCare WordPress Security Plugin',
+	'bvActivateTime' => 'MalCare WordPress Security Plugin',
 	
     /** ================= Master Addons for Elementor ================= */
     'jltma_' => 'Master Addons for Elementor',
@@ -523,7 +539,10 @@ return [
     'nfw_' => 'NinjaFirewall',
     'ninjafirewall_' => 'NinjaFirewall',
     'ninja_forms_' => 'Ninja Forms',
-    'ninja_tables_' => 'Ninja Tables',
+	'_ninja_tables_' => 'Ninja Tables – Easy Data Table Builder',
+    'ninja_tables_' => 'Ninja Tables – Easy Data Table Builder',
+	'ninja_table_' => 'Ninja Tables – Easy Data Table Builder',
+	'ninja-table' => 'Ninja Tables – Easy Data Table Builder',
 	
     /** ================= Novamira ================= */
     'novamira_' => 'Novamira',
@@ -540,6 +559,9 @@ return [
     /** ================= Paid Memberships Pro ================= */
     'pmpro' => 'Paid Memberships Pro',
     'pmpro_' => 'Paid Memberships Pro',
+	
+    /** ================= Patchstack Security ================= */
+    'patchstack_' => 'Patchstack Security',
 	
     /** ================= Perfmatters ================= */
     'perfmatters_' => 'Perfmatters',
@@ -748,9 +770,24 @@ return [
     'sc_order_' => 'Sugar Calendar',
     'sugar_calendar_' => 'Sugar Calendar',
 	
-    /** ================= Surecart ================= */
-    'surecart_' => 'Surecart',
-	'sc_' => 'Surecart',
+    /** ================= SureCart ================= */
+    'surecart_' => 'SureCart',
+	'sc_' => 'SureCart',
+	
+    /** ================= SureDash ================= */
+    'bsf_usage_' => 'SureDash',
+	'community-content' => 'SureDash',
+	'community-post' => 'SureDash',
+	'portal_settings' => 'SureDash',
+	'portal' => 'SureDash',
+	'__suredash_' => 'SureDash',
+	'suredash_' => 'SureDash',
+	
+    /** ================= SureMembers Core ================= */
+    '__suremembers_' => ['SureMembers Core', 'SureMembers Pro'],
+	'suremembers_' => ['SureMembers Core', 'SureMembers Pro'],
+	'suremembers-' => ['SureMembers Core', 'SureMembers Pro'],
+	'wsm_access_' => ['SureMembers Core', 'SureMembers Pro'],
 	
     /** ================= SVG Support ================= */
     'bodhi_' => 'SVG Support',
@@ -943,15 +980,16 @@ return [
     /** ================= WordLift ================= */
     'wl_' => 'WordLift',
     'wordlift_' => 'WordLift',
+	
+    /** ================= WordPress Backup & Security Plugin - BlogVault ================= */
+    'bv_' => ['WordPress Backup & Security Plugin - BlogVault', 'MalCare WordPress Security Plugin'],
+	'bvredirect' => 'WordPress Backup & Security Plugin - BlogVault',
 
     /** ================= WordPress Heartbeat ================= */
     'heartbeat_' => 'WordPress Heartbeat',
 
     /** ================= WP Accessibility ================= */
     'asl_' => 'WP Accessibility',
-    'wpa_' => 'WP Accessibility',
-    'wpa-' => 'WP Accessibility',
-    '_wpa_' => 'WP Accessibility',
 
     /** ================= WP All Export ================= */
     'pmxe_' => 'WP All Export',
@@ -963,6 +1001,11 @@ return [
     'wp_all_import_' => 'WP All Import',
     'wpai_' => 'WP All Import',
 
+    /** ================= WP Armour - Honeypot Anti Spam ================= */
+    'wpa_' => 'WP Armour - Honeypot Anti Spam',
+	'wpa-' => 'WP Armour - Honeypot Anti Spam',
+	'_wpa_' => 'WP Armour - Honeypot Anti Spam',
+	
     /** ================= WP Asset Cleanup ================= */
     'wpassetcleanup' => 'WP Asset Cleanup',
 

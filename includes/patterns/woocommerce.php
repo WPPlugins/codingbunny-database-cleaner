@@ -92,7 +92,7 @@ return [
     /** ================= Advanced Shipment Tracking for WooCommerce ================= */
     '_ast_' => 'Advanced Shipment Tracking for WooCommerce',
 	'ast_' => 'Advanced Shipment Tracking for WooCommerce',
-	'woo_shippment_provider' => 'Advanced Shipment Tracking for WooCommerce',
+	'woo_shippment_' => 'Advanced Shipment Tracking for WooCommerce',
 	
     /** ================= Advanced Woo Search ================= */
     'aws_' => 'Advanced Woo Search',

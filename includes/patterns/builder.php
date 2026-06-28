@@ -12,7 +12,7 @@ return [
     'breakdance_' => 'Breakdance',
 	
     /** ================= Bricks Builder ================= */
-    'bricks_' => 'Bricks Builder',
+    'bricks_' => 'Bricks',
 	
     /** ================= Builderius ================= */
     '_image_warnings' => 'Builderius',
