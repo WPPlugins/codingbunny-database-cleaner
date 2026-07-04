@@ -106,6 +106,7 @@ return [
 	'angelleye_' => 'Angell EYE Updater',
 	'displayed_angelleye_' => 'Angell EYE Updater',
     '_angelleye_ppcp_' => 'PayPal for WooCommerce',
+	'ae_seller_' => 'PayPal for WooCommerce',
 	'paypal_' => 'PayPal for WooCommerce',
 	'_paypal_' => 'PayPal for WooCommerce',
 	'ppcp_' => 'PayPal for WooCommerce',
@@ -160,6 +161,7 @@ return [
     '_stripe_' => 'Payment Plugins for Stripe WooCommerce',
 	'stripe_wc_version' => 'Payment Plugins for Stripe WooCommerce',
 	'wcpay_' => 'Payment Plugins for Stripe WooCommerce',
+	'woocommerce_stripe_' => 'Payment Plugins for Stripe WooCommerce',
 	
     /** ================= PDF Invoices & Packing Slips for WooCommerce ================= */
     '_wcpdf_' => 'PDF Invoices & Packing Slips for WooCommerce',
@@ -175,6 +177,24 @@ return [
     'term_color_type' => 'Product Variation Swatches for WooCommerce',
     'term_image_pa_' => 'Product Variation Swatches for WooCommerce',
 	'thwvs_' => 'Product Variation Swatches for WooCommerce',
+	'thwvsf_' => 'Product Variation Swatches for WooCommerce',
+	
+    /** ================= PW WooCommerce Gift Cards ================= */
+    'attribute_gift-card-amount' => 'PW WooCommerce Gift Cards',
+	'hide_pimwick_menu' => 'PW WooCommerce Gift Cards',
+	'pimwick_gift_card' => 'PW WooCommerce Gift Cards',
+	'pwgc_' => 'PW WooCommerce Gift Cards',
+	'pw_gift_card_' => 'PW WooCommerce Gift Cards',
+	
+	/** === S === */
+    /** ================= Smart Coupons For WooCommerce Coupons ================= */
+    'wbte_sc_' => 'Smart Coupons For WooCommerce Coupons',
+	'_wt_' => 'Smart Coupons For WooCommerce Coupons',
+	
+	/** === T === */
+    /** ================= TemplateInvaders plugins ================= */
+    'tinvwl_' => 'TI WooCommerce Wishlist',
+	'tinvwl-' => 'TI WooCommerce Wishlist',
 	
 	/** === V === */
     /** ================= Variation Images Gallery for WooCommerce ================= */
@@ -184,10 +204,15 @@ return [
     'cfvsw_' => 'Variation Swatches for WooCommerce',
 	
 	/** === W === */
-    /** ================= WebToffee WooCommerce PDF Invoices ================= */
+    /** ================= WebToffee Plugins ================= */
+	'wbte_' => 'WebToffee EU Order Withdrawal Button for WooCommerce',
     'update_empty_invoice_number_count' => 'WebToffee WooCommerce PDF Invoices',
 	'wt_' => 'WebToffee WooCommerce PDF Invoices',
 	'wcpdf_' => 'WebToffee WooCommerce PDF Invoices',
+	'wfpklist_' => 'WebToffee WooCommerce PDF Invoices',
+	'wf_pklist_' => 'WebToffee WooCommerce PDF Invoices',
+	'wf_woocommerce_' => 'WebToffee WooCommerce PDF Invoices',
+	'Wf_Woocommerce_' => 'WebToffee WooCommerce PDF Invoices',
 	
 	/** ================= WooCommerce Price Based on Country ================= */
 	'_wcpay_feature_customer_multi_currency' => 'WooCommerce Price Based on Country',
@@ -195,7 +220,6 @@ return [
 	/** ================= WooCommerce Stripe Gateway ================= */
 	'wc_stripe_' => 'Stripe Gateway',
 	'wcstripe_' => 'Stripe Gateway',
-	'woocommerce_stripe_' => 'Stripe Gateway',
 	
 	/** ================= WooCommerce PayPal Payments ================= */
 	'woocommerce-ppcp-' => 'PayPal Payments',

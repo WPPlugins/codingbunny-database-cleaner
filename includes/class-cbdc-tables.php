@@ -156,10 +156,10 @@ function cbdc_fetch_table_meta(array $table_names)
     $placeholders = implode(', ', array_fill(0, count($table_names), '%s'));
 
     $sql = "SELECT table_name AS name, UPPER(engine) AS engine,
-                   COALESCE(data_free, 0) AS overhead,
-                   COALESCE(data_length, 0) + COALESCE(index_length, 0) AS size_bytes
-            FROM information_schema.TABLES
-            WHERE table_schema = %s AND table_name IN ({$placeholders})";
+	COALESCE(data_free, 0) AS overhead,
+	COALESCE(data_length, 0) + COALESCE(index_length, 0) AS size_bytes
+	FROM information_schema.TABLES
+	WHERE table_schema = %s AND table_name IN ({$placeholders})";
 
     $args = array_merge([DB_NAME], $table_names);
 
@@ -982,8 +982,8 @@ trait CBDC_Admin_Tables
             '</p>';
         echo '</div>';
         echo '</details>';
-		
-		$this->render_tab_summary_notice('tables');
+
+        $this->render_tab_summary_notice('tables');
 
         $filter_options = [
             'all' => __('All tables', 'codingbunny-database-cleaner'),
@@ -1032,14 +1032,16 @@ trait CBDC_Admin_Tables
         }
         echo '</div>';
 
-        echo '<form method="post" action="' . esc_url($this->get_admin_post_url()) . '" id="cbdc-form-tables-bulk" style="margin:0;">';
+        echo '<form method="post" action="' . esc_url($this->get_admin_post_url()) . '" id="cbdc-form-tables-bulk" style="display:none;">';
         echo '<input type="hidden" name="action" value="cbdc_delete_tables_bulk" />';
         wp_nonce_field('cbdc_delete_tables_bulk', 'cbdc_nonce_bulk');
+        echo '</form>';
 
         echo '<div class="cbdc-top-actions-pagination-wrapper" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:1em;">';
         echo '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">';
 
         echo '<button type="submit" id="cbdc-bulk-delete-selected-tables" name="cbdc-bulk-action" value="delete_selected"' .
+            ' form="cbdc-form-tables-bulk"' .
             ' class="button button-small button-link-delete"' .
             ' title="' .
             esc_attr__('Delete selected tables', 'codingbunny-database-cleaner') .
@@ -1075,12 +1077,12 @@ trait CBDC_Admin_Tables
         echo '</button>';
 
         if ($count_unused > 0) {
-            echo '<button type="submit" name="cbdc-bulk-action" value="delete_unused" class="button button-small button-link-delete"' .
+            echo '<button type="submit" name="cbdc-bulk-action" value="delete_unused" form="cbdc-form-tables-bulk" class="button button-small button-link-delete"' . // ← AGGIUNTO
                 ' onclick="return confirm(\'' .
                 esc_js(__('Delete all unused tables? This cannot be undone.', 'codingbunny-database-cleaner')) .
                 '\');">';
         } else {
-            echo '<button type="submit" name="cbdc-bulk-action" value="delete_unused" class="button button-small button-link-delete" disabled>';
+            echo '<button type="submit" name="cbdc-bulk-action" value="delete_unused" form="cbdc-form-tables-bulk" class="button button-small button-link-delete" disabled>'; // ← AGGIUNTO
         }
         echo '<span class="dashicons dashicons-trash"></span> ';
         /* translators: %d: Number of unused tables */
@@ -1119,7 +1121,6 @@ trait CBDC_Admin_Tables
         }
 
         echo '</tbody></table>';
-        echo '</form>';
 
         echo '<form method="post" action="' . esc_url($this->get_admin_post_url()) . '" id="cbdc-form-tables-optimize-bulk" style="margin:0;">';
         echo '<input type="hidden" name="action" value="cbdc_optimize_tables_bulk" />';
@@ -1139,7 +1140,6 @@ trait CBDC_Admin_Tables
         $this->print_pagination($paged, $pages, 'tables', $orderby, $order, $filter);
         echo '</div>';
     }
-
     protected function render_table_row(array $row, $row_index, array &$forms_buffer)
     {
         $name = isset($row['name']) ? (string) $row['name'] : '';

@@ -4,7 +4,7 @@ Tags: database, clean, optimize, performance, schedule
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.0
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,9 @@ Yes. Results are paginated and queries are optimized for performance. On very la
 PHP 8.2 or later.
 
 == Changelog ==
+
+= 1.2.2 – 07/04/2026 =
+* Improved: new recognizable plugins have been added.
 
 = 1.2.1 – 06/28/2026 =
 * Improved: new recognizable plugins have been added.

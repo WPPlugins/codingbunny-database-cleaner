@@ -120,7 +120,7 @@ function cbdc_options_count_raw($site_id)
     $n = (int) $wpdb->get_var(
         $wpdb->prepare(
             "SELECT COUNT(*) FROM {$wpdb->options}
-             WHERE option_name NOT LIKE %s AND option_name NOT LIKE %s",
+WHERE option_name NOT LIKE %s AND option_name NOT LIKE %s",
             '%' . $wpdb->esc_like('_transient_') . '%',
             '%' . $wpdb->esc_like('_site_transient_') . '%'
         )
@@ -140,9 +140,9 @@ function cbdc_options_get_distinct_names($site_id, $search = '')
         $names = (array) $wpdb->get_col(
             $wpdb->prepare(
                 "SELECT option_name FROM {$wpdb->options}
-                 WHERE option_name NOT LIKE %s
-                   AND option_name NOT LIKE %s
-                   AND option_name LIKE %s",
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+AND option_name LIKE %s",
                 '%' . $wpdb->esc_like('_transient_') . '%',
                 '%' . $wpdb->esc_like('_site_transient_') . '%',
                 $like
@@ -152,8 +152,8 @@ function cbdc_options_get_distinct_names($site_id, $search = '')
         $names = (array) $wpdb->get_col(
             $wpdb->prepare(
                 "SELECT option_name FROM {$wpdb->options}
-                 WHERE option_name NOT LIKE %s
-                   AND option_name NOT LIKE %s",
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s",
                 '%' . $wpdb->esc_like('_transient_') . '%',
                 '%' . $wpdb->esc_like('_site_transient_') . '%'
             )
@@ -234,10 +234,10 @@ function cbdc_options_count_filtered($site_id, $search, $autoloaded = false)
         $n = (int) $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(*) FROM {$wpdb->options}
-                 WHERE option_name NOT LIKE %s
-                   AND option_name NOT LIKE %s
-                   AND option_name LIKE %s
-                   {$autoload_clause}",
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+AND option_name LIKE %s
+{$autoload_clause}",
                 '%' . $wpdb->esc_like('_transient_') . '%',
                 '%' . $wpdb->esc_like('_site_transient_') . '%',
                 $like
@@ -247,9 +247,9 @@ function cbdc_options_count_filtered($site_id, $search, $autoloaded = false)
         $n = (int) $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(*) FROM {$wpdb->options}
-                 WHERE option_name NOT LIKE %s
-                   AND option_name NOT LIKE %s
-                   {$autoload_clause}",
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+{$autoload_clause}",
                 '%' . $wpdb->esc_like('_transient_') . '%',
                 '%' . $wpdb->esc_like('_site_transient_') . '%'
             )
@@ -280,11 +280,11 @@ function cbdc_options_count_by_names($site_id, array $option_names, $search = ''
         $n = (int) $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(*) FROM {$wpdb->options}
-                 WHERE option_name NOT LIKE %s
-                   AND option_name NOT LIKE %s
-                   AND option_name LIKE %s
-                   AND option_name IN ($placeholders)
-                   {$autoload_clause}",
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+AND option_name LIKE %s
+AND option_name IN ($placeholders)
+{$autoload_clause}",
                 $params
             )
         );
@@ -293,10 +293,10 @@ function cbdc_options_count_by_names($site_id, array $option_names, $search = ''
         $n = (int) $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(*) FROM {$wpdb->options}
-                 WHERE option_name NOT LIKE %s
-                   AND option_name NOT LIKE %s
-                   AND option_name IN ($placeholders)
-                   {$autoload_clause}",
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+AND option_name IN ($placeholders)
+{$autoload_clause}",
                 $params
             )
         );
@@ -313,10 +313,10 @@ function cbdc_options_autoload_bytes($site_id)
     $bytes = (int) $wpdb->get_var(
         $wpdb->prepare(
             "SELECT COALESCE(SUM(LENGTH(option_value)),0)
-             FROM {$wpdb->options}
-             WHERE option_name NOT LIKE %s
-               AND option_name NOT LIKE %s
-               AND autoload IN ('yes','on')",
+FROM {$wpdb->options}
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+AND autoload IN ('yes','on')",
             '%' . $wpdb->esc_like('_transient_') . '%',
             '%' . $wpdb->esc_like('_site_transient_') . '%'
         )
@@ -341,13 +341,13 @@ function cbdc_options_fetch_page($site_id, $limit, $offset, $orderby, $order, $s
         $like = '%' . $wpdb->esc_like($search) . '%';
         $sql = $wpdb->prepare(
             "SELECT option_name, LENGTH(option_value) AS val_len, autoload
-             FROM {$wpdb->options}
-             WHERE option_name NOT LIKE %s
-               AND option_name NOT LIKE %s
-               AND option_name LIKE %s
-               {$autoload_clause}
-             ORDER BY {$orderby_sql} {$order_sql}
-             LIMIT %d OFFSET %d",
+FROM {$wpdb->options}
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+AND option_name LIKE %s
+{$autoload_clause}
+ORDER BY {$orderby_sql} {$order_sql}
+LIMIT %d OFFSET %d",
             '%' . $wpdb->esc_like('_transient_') . '%',
             '%' . $wpdb->esc_like('_site_transient_') . '%',
             $like,
@@ -357,12 +357,12 @@ function cbdc_options_fetch_page($site_id, $limit, $offset, $orderby, $order, $s
     } else {
         $sql = $wpdb->prepare(
             "SELECT option_name, LENGTH(option_value) AS val_len, autoload
-             FROM {$wpdb->options}
-             WHERE option_name NOT LIKE %s
-               AND option_name NOT LIKE %s
-               {$autoload_clause}
-             ORDER BY {$orderby_sql} {$order_sql}
-             LIMIT %d OFFSET %d",
+FROM {$wpdb->options}
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+{$autoload_clause}
+ORDER BY {$orderby_sql} {$order_sql}
+LIMIT %d OFFSET %d",
             '%' . $wpdb->esc_like('_transient_') . '%',
             '%' . $wpdb->esc_like('_site_transient_') . '%',
             $limit,
@@ -396,27 +396,27 @@ function cbdc_options_fetch_page_by_names($site_id, $limit, $offset, $orderby, $
         $params = array_merge(['%' . $wpdb->esc_like('_transient_') . '%', '%' . $wpdb->esc_like('_site_transient_') . '%', $like], $option_names, [(int) $limit, (int) $offset]);
         $sql = $wpdb->prepare(
             "SELECT option_name, LENGTH(option_value) AS val_len, autoload
-             FROM {$wpdb->options}
-             WHERE option_name NOT LIKE %s
-               AND option_name NOT LIKE %s
-               AND option_name LIKE %s
-               AND option_name IN ($names_placeholders)
-               {$autoload_clause}
-             ORDER BY {$orderby_sql} {$order_sql}
-             LIMIT %d OFFSET %d",
+FROM {$wpdb->options}
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+AND option_name LIKE %s
+AND option_name IN ($names_placeholders)
+{$autoload_clause}
+ORDER BY {$orderby_sql} {$order_sql}
+LIMIT %d OFFSET %d",
             $params
         );
     } else {
         $params = array_merge(['%' . $wpdb->esc_like('_transient_') . '%', '%' . $wpdb->esc_like('_site_transient_') . '%'], $option_names, [(int) $limit, (int) $offset]);
         $sql = $wpdb->prepare(
             "SELECT option_name, LENGTH(option_value) AS val_len, autoload
-             FROM {$wpdb->options}
-             WHERE option_name NOT LIKE %s
-               AND option_name NOT LIKE %s
-               AND option_name IN ($names_placeholders)
-               {$autoload_clause}
-             ORDER BY {$orderby_sql} {$order_sql}
-             LIMIT %d OFFSET %d",
+FROM {$wpdb->options}
+WHERE option_name NOT LIKE %s
+AND option_name NOT LIKE %s
+AND option_name IN ($names_placeholders)
+{$autoload_clause}
+ORDER BY {$orderby_sql} {$order_sql}
+LIMIT %d OFFSET %d",
             $params
         );
     }
@@ -509,12 +509,12 @@ function cbdc_get_options_summary_data()
         $row = $wpdb->get_row(
             $wpdb->prepare(
                 "SELECT
-                    COUNT(*)                                                                              AS cnt,
-                    COALESCE(SUM(LENGTH(option_value)),0)                                                 AS total_bytes,
-                    SUM(CASE WHEN autoload IN ('yes','on') THEN 1 ELSE 0 END)                             AS al_count,
-                    SUM(CASE WHEN autoload IN ('yes','on') THEN LENGTH(option_value) ELSE 0 END)          AS al_bytes
-                 FROM {$wpdb->options}
-                 WHERE option_name NOT LIKE %s AND option_name NOT LIKE %s",
+COUNT(*)                                                                              AS cnt,
+COALESCE(SUM(LENGTH(option_value)),0)                                                 AS total_bytes,
+SUM(CASE WHEN autoload IN ('yes','on') THEN 1 ELSE 0 END)                             AS al_count,
+SUM(CASE WHEN autoload IN ('yes','on') THEN LENGTH(option_value) ELSE 0 END)          AS al_bytes
+FROM {$wpdb->options}
+WHERE option_name NOT LIKE %s AND option_name NOT LIKE %s",
                 '%' . $wpdb->esc_like('_transient_') . '%',
                 '%' . $wpdb->esc_like('_site_transient_') . '%'
             ),
@@ -858,7 +858,7 @@ trait CBDC_Admin_Options
             $row = $wpdb->get_row(
                 $wpdb->prepare(
                     "SELECT option_name, LENGTH(option_value) AS val_len, autoload
-                     FROM {$wpdb->options} WHERE option_name = %s",
+FROM {$wpdb->options} WHERE option_name = %s",
                     sanitize_text_field($option_name)
                 ),
                 ARRAY_A
@@ -1050,8 +1050,8 @@ trait CBDC_Admin_Options
             '</p>';
         echo '</div>';
         echo '</details>';
-		
-		$this->render_tab_summary_notice('options');
+
+        $this->render_tab_summary_notice('options');
 
         $filter_options = [
             'all' => __('All options', 'codingbunny-database-cleaner'),
@@ -1114,14 +1114,16 @@ trait CBDC_Admin_Options
 
         echo '</div>';
 
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" id="cbdc-form-options-bulk" style="margin:0;">';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" id="cbdc-form-options-bulk" style="display:none;">';
         echo '<input type="hidden" name="action" value="cbdc_delete_options_bulk" />';
         wp_nonce_field('cbdc_delete_options_bulk', 'cbdc_nonce_bulk');
+        echo '</form>';
 
         echo '<div class="cbdc-top-actions-pagination-wrapper" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:1em;">';
         echo '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">';
 
         echo '<button type="submit" id="cbdc-bulk-delete-selected-options" name="cbdc-bulk-action" value="delete_selected"' .
+            ' form="cbdc-form-options-bulk"' .
             ' class="button button-small button-link-delete"' .
             ' title="' .
             esc_attr__('Delete selected options', 'codingbunny-database-cleaner') .
@@ -1135,12 +1137,12 @@ trait CBDC_Admin_Options
         echo '</button>';
 
         if ($count_unused > 0) {
-            echo '<button type="submit" name="cbdc-bulk-action" value="delete_unused" class="button button-small button-link-delete"' .
+            echo '<button type="submit" name="cbdc-bulk-action" value="delete_unused" form="cbdc-form-options-bulk" class="button button-small button-link-delete"' .
                 ' onclick="return confirm(\'' .
                 esc_js(__('Delete all unused options? This cannot be undone.', 'codingbunny-database-cleaner')) .
                 '\');">';
         } else {
-            echo '<button type="submit" name="cbdc-bulk-action" value="delete_unused" class="button button-small button-link-delete" disabled>';
+            echo '<button type="submit" name="cbdc-bulk-action" value="delete_unused" form="cbdc-form-options-bulk" class="button button-small button-link-delete" disabled>';
         }
         echo '<span class="dashicons dashicons-trash"></span> ';
         echo esc_html(sprintf(__('Delete unused options (%d)', 'codingbunny-database-cleaner'), $count_unused));
@@ -1170,7 +1172,6 @@ trait CBDC_Admin_Options
         }
         echo '<th>' . esc_html__('Actions', 'codingbunny-database-cleaner') . '</th>';
         echo '</tr></thead><tbody>';
-
         $autoload_forms_html = '';
 
         if (empty($page_rows)) {
@@ -1185,7 +1186,6 @@ trait CBDC_Admin_Options
         }
 
         echo '</tbody></table>';
-        echo '</form>';
         echo wp_kses_post($autoload_forms_html);
         echo '<div class="cbdc-bottom-pagination" style="margin-top:0.5em;text-align:right;">';
         $this->print_pagination($paged, $pages, 'options', $orderby, $order, $filter);

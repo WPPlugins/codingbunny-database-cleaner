@@ -189,6 +189,10 @@ return [
     'wpcf7_' => 'Contact Form 7',
     'wpcf7' => 'Contact Form 7',
 	
+    /** ================= Contact Form CFDB7 ================= */
+    'db7_forms' => 'Contact Form CFDB7',
+	'cfdb7_' => 'Contact Form CFDB7',
+	
     /** ================= Converter for Media ================= */
     'webpc_' => 'Converter for Media',
 
@@ -501,10 +505,19 @@ return [
     'meta_box_' => 'Meta Box',
     'rwmb_' => 'Meta Box',
 
-    /** ================= MetaSlider ================= */
-    'metaslider_' => 'MetaSlider',
-    'ml_slider_' => 'MetaSlider',
-    'ms_' => 'MetaSlider',
+    /** ================= MetaSlider Plugins ================= */
+    'masterslider_' => 'MetaSlider Slideshow',
+	'metaslider_' => 'MetaSlider Slideshow',
+	'ml-slide' => 'MetaSlider Slideshow',
+	'ml-slider_' => 'MetaSlider Slideshow',
+	'_meta_slider_slide_' => 'MetaSlider Slideshow',
+	'ms_' => 'MetaSlider Slideshow',
+	
+	'metaslider_lightbox_' => 'MetaSlider Gallery',
+    'ml_gallery' => 'MetaSlider Gallery',
+	'ml_lightbox_' => 'MetaSlider Gallery',
+	'_ml_gallery_' => 'MetaSlider Gallery',
+	'mll_' => 'MetaSlider Gallery',
 	
     /** ================= MetForm ================= */
     'metform-' => 'MetForm',
@@ -545,7 +558,7 @@ return [
 	'ninja-table' => 'Ninja Tables – Easy Data Table Builder',
 	
     /** ================= Novamira ================= */
-    'novamira_' => 'Novamira',
+    'novamira_' => ['Novamira', 'Novamira Pro'],
 
     /** === O === */
     /** ================= OptinMonster ================= */
@@ -605,10 +618,6 @@ return [
     /** ================= Pretty Links ================= */
     'pretty_links_' => 'Pretty Links',
     'prli_' => 'Pretty Links',
-	
-    /** ================= PW WooCommerce Gift Cards ================= */
-    'hide_pimwick_menu' => 'PW WooCommerce Gift Cards',
-	'pwgc_' => 'PW WooCommerce Gift Cards',
     
     /** === Q === */
     /** ================= QuadMenu - Mega Menu ================= */
@@ -799,7 +808,7 @@ return [
     /** ================= Tawk.to Live Chat ================= */
     'tawkto_' => 'Tawk.to Live Chat',
 	'tawkto-' => 'Tawk.to Live Chat',
-
+	
     /** ================= The Events Calendar ================= */
     'tribe_' => 'The Events Calendar',
 	
