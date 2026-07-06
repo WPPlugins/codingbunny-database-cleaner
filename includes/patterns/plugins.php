@@ -63,8 +63,12 @@ return [
     'affiliatewp_' => 'AffiliateWP',
 
     /** ================= All in One Plugins ================= */
+    // All in One SEO
     'aioseo_' => 'All in One SEO',
+    // All in One WP Migration
     'ai1wm_' => 'All in One WP Migration',
+	'ai1wmue_' => 'All in One WP Migration',
+    // All-In-One Security
     'aiowps_' => 'All-In-One Security',
     'all_in_one_wp_security_' => 'All-In-One Security',
 	'aio_wp_security_' => 'All-In-One Security',
@@ -122,7 +126,7 @@ return [
 	
     /** ================= BetterDocs ================= */
     'betterdocs_' => 'BetterDocs',
-
+	
     /** ================= BookingPress ================= */
     'bookingpress_' => 'BookingPress',
 
@@ -155,6 +159,9 @@ return [
     'bulletproof_' => 'BulletProof Security',
 
     /** === C === */
+    /** ================= Click To Chat ================= */
+    'ht_ctc_' => 'Click To Chat',
+	
     /** ================= Code Block Pro ================= */
     'code_block_pro_' => 'Code Block Pro',
 
@@ -164,20 +171,28 @@ return [
     'ignore_code_snippets_' => 'Code Snippets',
 
     /** ================= CodingBunny Plugins ================= */
-    'cbio' => ['CodingBunny Image Optimizer', 'CodingBunny Image Optimizer Lite'],
-    'cbdc' => 'CodingBunny Database Cleaner',
+    // CodingBunny Bulk Edit for WooCommerce
     'cbbe_' => 'CodingBunny Bulk Edit for WooCommerce',
-    'cbdc_' => 'CodingBunny Database Cleaner',
-    'cbic_' => 'CodingBunny Image Cleaner',
-    'cbio_' => ['CodingBunny Image Optimizer', 'CodingBunny Image Optimizer Lite'],
-    'cbiw_' => 'CodingBunny Image Watermarker',
-    'cbllms_' => 'CodingBunny LLMs.txt Generator',
     'coding-bunny-bulk-edit' => 'CodingBunny Bulk Edit for WooCommerce',
-    'coding-bunny-image-optimizer' => ['CodingBunny Image Optimizer', 'CodingBunny Image Optimizer Lite'],
-    'coding_bunny_image_optimizer_' => ['CodingBunny Image Optimizer', 'CodingBunny Image Optimizer Lite'],
+    // CodingBunny Database Cleaner
+    'cbdc' => 'CodingBunny Database Cleaner',
+    'cbdc_' => 'CodingBunny Database Cleaner',
+    // CodingBunny Easy Duplicate Post
+    'easy_duplicate_post_' => 'CodingBunny Easy Duplicate Post',
+    // CodingBunny Image Cleaner
+    'cbic_' => 'CodingBunny Image Cleaner',
+    // CodingBunny Image Optimizer
+    'cbio' => 'CodingBunny Image Optimizer',
+    'cbio_' => 'CodingBunny Image Optimizer',
+    'coding-bunny-image-optimizer' => 'CodingBunny Image Optimizer',
+    'coding_bunny_image_optimizer_' => 'CodingBunny Image Optimizer',
+    // CodingBunny Image Watermarker
+    'cbiw_' => 'CodingBunny Image Watermarker',
+    // CodingBunny LLMs.txt Generator
+    'cbllms_' => 'CodingBunny LLMs.txt Generator',
+    // CodingBunny Mail SMTP
     'codingbunny_mail_smtp_' => 'CodingBunny Mail SMTP',
     'codingbunny_smtp_' => 'CodingBunny Mail SMTP',
-    'easy_duplicate_post_' => 'CodingBunny Easy Duplicate Post',
 
     /** ================= Complianz ================= */
     '_cmplz_' => 'Complianz',
@@ -302,17 +317,42 @@ return [
     'easy_fancybox_' => 'Firelight Lightbox',
 
     /** ================= Fluent Plugins ================= */
-    '__fluent_security_' => 'FluentAuth - Auth Security Plugin',
-	'fluent_auth_' => 'FluentAuth - Auth Security Plugin',
-	'fls_' => 'FluentAuth - Auth Security Plugin',
-	'widget_fluentform_' => ['FluentAuth - Auth Security Plugin', 'Fluent Forms'],
-	'fluent_cart' => 'Fluent Cart',
+    // FluentAuth
+    '__fluent_security_' => 'FluentAuth',
+	'fluent_auth_' => 'FluentAuth',
+	'fls_' => 'FluentAuth',
+	'widget_fluentform_' => ['FluentAuth', 'Fluent Forms'],
+    // FluentBooking
+	'fcal_' => 'FluentBooking',
+	'fluent_booking_' => 'FluentBooking',
+	'fluent_booking/' => 'FluentBooking',
+    // FluentCart
+	'fluent_cart' => 'FluentCart',
+	'fct_' => 'FluentCart',
+    // FluentCommunity
+	'fcom_' => 'FluentCommunity',
+	'fcom-' => 'FluentCommunity',
+	'fluent_community_' => 'FluentCommunity',
+    // FluentCRM
+	'_fluentcrm_' => 'FluentCRM',
+	'fluent_crm_' => 'FluentCRM',
     'fluentcrm_' => 'FluentCRM',
+	'fluentcrm-' => 'FluentCRM',
+	'fc_' => 'FluentCRM',
+	'_fc_' => 'FluentCRM',
+	'_fcrm_' => 'FluentCRM',
+	'fcrm-' => 'FluentCRM',
+    // Fluent Forms
     'ff_' => 'Fluent Forms',
     'fluentform_' => 'Fluent Forms',
     '_fluentform_' => 'Fluent Forms',
+    // Fluent PDF Generator
+	'fluent_pdf_' => 'Fluent PDF Generator',
+    // FluentSMTP
 	'fsmpt_' => 'FluentSMTP',
 	'fluentmail_' => 'FluentSMTP',
+    // Fluent Support
+	'fluent_support_' => 'Fluent Support',
 
     /** ================= FooGallery ================= */
     'foogallery' => 'FooGallery',
@@ -406,14 +446,18 @@ return [
 
     /** === J === */    
     /** ================= Jetpack Plugins ================= */
+    // Jetpack
 	'jetpack_' => ['Jetpack', 'WooCommerce'],
     '_jetpack_' => ['Jetpack', 'WooCommerce'],
     'jp_sync_' => 'Jetpack',
     'jpsq_sync_' => 'Jetpack',
 	'jpsq_sync-' => 'Jetpack',
+    // Jetpack CRM
     'jpcrm_' => 'Jetpack CRM',
     'zero_bs_' => 'Jetpack CRM',
+    // JetBackup
     'jetbackup_' => 'JetBackup',
+    // JetCRM
     'jetcrm_' => 'JetCRM',
 
     /** ================= Joinchat ================= */
@@ -432,11 +476,14 @@ return [
     'llar_' => 'Limit Login Attempts Reloaded',
 	
     /** ================= Liquid Web Plugins (ex StellarWP) ================= */
+    // Kadence Blocks
     'kb_' => 'Kadence Blocks',
     'kadenceblocks_' => 'Kadence Blocks',
+    // LearnDash
     'learndash' => 'LearnDash',
     'learndash_' => 'LearnDash',
     'sfwd_' => 'LearnDash',
+    // ***
     'stellar_' => ['Kadence', 'LearnDash', 'SolidWP', 'The Events Calendar', 'Kadence Security', 'Kadence Shop Kit', 'Kadence Memberships'],
     'stellarwp_' => ['Kadence', 'LearnDash', 'SolidWP', 'The Events Calendar', 'Kadence Security', 'Kadence Shop Kit', 'Kadence Memberships'],
 
@@ -489,8 +536,10 @@ return [
     'megamenu_' => 'Max Mega Menu',
 	
     /** ================= MC4WP: Mailchimp for WordPress ================= */
+    // MC4WP: Mailchimp for WordPress
     'mc4wp' => 'MC4WP: Mailchimp for WordPress',
     'mc4wp_' => 'Mailchimp for WordPress',
+    // MailMunch
     'mailmunch_' => 'MailMunch',
 
     /** ================= MemberPress ================= */
@@ -506,13 +555,14 @@ return [
     'rwmb_' => 'Meta Box',
 
     /** ================= MetaSlider Plugins ================= */
+    // MetaSlider Slideshow
     'masterslider_' => 'MetaSlider Slideshow',
 	'metaslider_' => 'MetaSlider Slideshow',
 	'ml-slide' => 'MetaSlider Slideshow',
 	'ml-slider_' => 'MetaSlider Slideshow',
 	'_meta_slider_slide_' => 'MetaSlider Slideshow',
 	'ms_' => 'MetaSlider Slideshow',
-	
+    // MetaSlider Gallery
 	'metaslider_lightbox_' => 'MetaSlider Gallery',
     'ml_gallery' => 'MetaSlider Gallery',
 	'ml_lightbox_' => 'MetaSlider Gallery',
@@ -532,6 +582,7 @@ return [
 
     /** ================= Modula Gallery ================= */
     'modula_' => 'Modula Gallery',
+	'modula-' => 'Modula Gallery',
 
     /** ================= My Agile Privacy ================= */
 	'edit_my-agile-privacy-' => 'My Agile Privacy',
@@ -549,16 +600,23 @@ return [
     'ngg_' => 'NextGEN Gallery',
 
     /** ================= Ninja Plugins ================= */
+    // NinjaFirewall
     'nfw_' => 'NinjaFirewall',
     'ninjafirewall_' => 'NinjaFirewall',
+    // Ninja Forms
     'ninja_forms_' => 'Ninja Forms',
+    // Ninja Tables – Easy Data Table Builder
 	'_ninja_tables_' => 'Ninja Tables – Easy Data Table Builder',
     'ninja_tables_' => 'Ninja Tables – Easy Data Table Builder',
 	'ninja_table_' => 'Ninja Tables – Easy Data Table Builder',
 	'ninja-table' => 'Ninja Tables – Easy Data Table Builder',
 	
     /** ================= Novamira ================= */
-    'novamira_' => ['Novamira', 'Novamira Pro'],
+    'novamira_' => 'Novamira',
+	
+    /** ================= Notification Master ================= */
+    'ntfm_' => 'Notification Master',
+	'notification_master_' => 'Notification Master',
 
     /** === O === */
     /** ================= OptinMonster ================= */
@@ -726,9 +784,13 @@ return [
     'revslider_' => 'Slider Revolution',
 
     /** ================= Smash Balloon Plugins ================= */
+    // Smash Balloon Twitter Feed
     'ctf_' => 'Smash Balloon Twitter Feed',
+    // Smash Balloon Facebook Feed
     'sbf_' => 'Smash Balloon Facebook Feed',
+    // Smash Balloon Instagram Feed
     'sbi_' => 'Smash Balloon Instagram Feed',
+    // Smash Balloon YouTube Feed
     'sby_' => 'Smash Balloon YouTube Feed',
 
     /** ================= Smart Slider 3 ================= */
@@ -813,13 +875,19 @@ return [
     'tribe_' => 'The Events Calendar',
 	
     /** ================= Themeisle plugins ================= */
-    '_feedzy_' => 'Feedzy RSS Feeds',
+    // Blocks Animation: CSS Animations for Gutenberg Blocks
+    'blocks_animation_' => 'Blocks Animation: CSS Animations for Gutenberg Blocks',
+
+    // Feedzy RSS Feeds
+	'_feedzy_' => 'Feedzy RSS Feeds',
 	'feedzy_' => 'Feedzy RSS Feeds',
 	'feedzy-' => 'Feedzy RSS Feeds',
 	'task_feedzy_' => 'Feedzy RSS Feeds',
 	
+    // Hyve
 	'hyve' => 'Hyve',
 	
+    // Masteriyo LMS
 	'course_difficulty_' => 'Masteriyo LMS',
 	'learning_management_' => 'Masteriyo LMS',
 	'learning-management-' => 'Masteriyo LMS',
@@ -827,49 +895,61 @@ return [
 	'masteriyo_' => 'Masteriyo LMS',
 	'mto-' => 'Masteriyo LMS',
 	
+    // Multiple Pages Generator
 	'mpg_' => 'Multiple Pages Generator',
 	'multiple_pages_generator_' => 'Multiple Pages Generator',
 	'multiple-pages-generator-' => 'Multiple Pages Generator',
 	
+    // Optimole
 	'optimole_' => 'Optimole',
 	'optimole-' => 'Optimole',
 	'optml_' => 'Optimole',
 	'optml-' => 'Optimole',
 	
+    // Otter Blocks
 	'otter_' => 'Otter Blocks',
 	'otter-blocks_' => 'Otter Blocks',
 	'themeisle_blocks_' => 'Otter Blocks',
 	
+    // PPOM for WooCommerce
 	'nm_' => 'PPOM for WooCommerce',
 	'ppom_' => 'PPOM for WooCommerce',
 	
+    // Revive Social
 	'rop_' => 'Revive Social',
 	'tweet_old_post_' => 'Revive Social',
 	'tweet-old-post_' => 'Revive Social',
 	
+    // Robin Image Optimizer
 	'rio_' => 'Robin Image Optimizer',
 	'robin_image_optimizer_' => 'Robin Image Optimizer',
 	'robin-image-optimizer_' => 'Robin Image Optimizer',
 	'spc_robin_data' => 'Robin Image Optimizer',
 	'wbcr_io_' => 'Robin Image Optimizer',
 	
+    // Starter Sites & Templates by Neve
 	'tiob_' => 'Starter Sites & Templates by Neve',
 	'tpc_' => 'Starter Sites & Templates by Neve',
 	
+    // Super Page Cache
 	'swcfpc_' => 'Super Page Cache',
 	'spc_docs_api_cache' => 'Super Page Cache',
 	'wp-cloudflare-page-cache_version' => 'Super Page Cache',
 	
+    // Visualizer
 	'visualizer_' => 'Visualizer',
 	'visualizer-' => 'Visualizer',
 	
+    // WP Full Pay
 	'fullstripe_' => 'WP Full Pay',
 	'wp-full-stripe-' => 'WP Full Pay',
 	'wpfp_' => 'WP Full Pay',
 	
-	'ti_plugin_' => ['Hyve', 'Feedzy RSS Feeds', 'Optimole', 'Masteriyo LMS', 'Multiple Pages Generator', 'Otter Blocks', 'PPOM for WooCommerce', 'Revive Social', 'Robin image optimizer', 'Starter Sites & Templates by Neve', 'Super Page Cache', 'Visualizer', 'WP Full Pay'],
-	'tsk_' => ['Hyve', 'Feedzy RSS Feeds', 'Optimole', 'Masteriyo LMS', 'Multiple Pages Generator', 'Otter Blocks', 'PPOM for WooCommerce', 'Revive Social', 'Robin image optimizer', 'Starter Sites & Templates by Neve', 'Super Page Cache', 'Visualizer', 'WP Full Pay'],
-	'tisdk_' => ['Hyve', 'Feedzy RSS Feeds', 'Optimole', 'Masteriyo LMS', 'Multiple Pages Generator', 'Otter Blocks', 'PPOM for WooCommerce', 'Revive Social', 'Robin image optimizer', 'Starter Sites & Templates by Neve', 'Super Page Cache', 'Visualizer', 'WP Full Pay'],
+    // ***
+	'themeisle_sdk_' => ['Blocks Animation: CSS Animations for Gutenberg Blocks','Hyve', 'Feedzy RSS Feeds', 'Optimole', 'Masteriyo LMS', 'Multiple Pages Generator', 'Otter Blocks', 'PPOM for WooCommerce', 'Revive Social', 'Robin image optimizer', 'Starter Sites & Templates by Neve', 'Super Page Cache', 'Visualizer', 'WP Full Pay'],
+	'ti_plugin_' => ['Blocks Animation: CSS Animations for Gutenberg Blocks','Hyve', 'Feedzy RSS Feeds', 'Optimole', 'Masteriyo LMS', 'Multiple Pages Generator', 'Otter Blocks', 'PPOM for WooCommerce', 'Revive Social', 'Robin image optimizer', 'Starter Sites & Templates by Neve', 'Super Page Cache', 'Visualizer', 'WP Full Pay'],
+	'tsk_' => ['Blocks Animation: CSS Animations for Gutenberg Blocks','Hyve', 'Feedzy RSS Feeds', 'Optimole', 'Masteriyo LMS', 'Multiple Pages Generator', 'Otter Blocks', 'PPOM for WooCommerce', 'Revive Social', 'Robin image optimizer', 'Starter Sites & Templates by Neve', 'Super Page Cache', 'Visualizer', 'WP Full Pay'],
+	'tisdk_' => ['Blocks Animation: CSS Animations for Gutenberg Blocks','Hyve', 'Feedzy RSS Feeds', 'Optimole', 'Masteriyo LMS', 'Multiple Pages Generator', 'Otter Blocks', 'PPOM for WooCommerce', 'Revive Social', 'Robin image optimizer', 'Starter Sites & Templates by Neve', 'Super Page Cache', 'Visualizer', 'WP Full Pay'],
 
     /** ================= The SEO Framework ================= */
     'autodescription' => 'The SEO Framework',
@@ -889,8 +969,10 @@ return [
     'GTranslate' => 'Translate WordPress with GTranslate',
 	
     /** ================= Trustindex Plugins ================= */
+    // Widgets for Google Reviews
     'trustindex_google_' => 'Widgets for Google Reviews',
 	'trustindex-google-' => 'Widgets for Google Reviews',
+    // ***
 	'trustindex-core-' => [
 		'Widgets for Google Reviews',
 		'Widgets for Airbnb Reviews',
@@ -925,12 +1007,15 @@ return [
     'unlimited_elements_' => 'Unlimited Elements for Elementor',
 
     /** ================= UpdraftPlus Plugins ================= */
+    // Two Factor Authentication
 	'tfa_' => 'Two Factor Authentication',
 	'simba_tfa_' => 'Two Factor Authentication',
+    // UpdraftPlus
     'updraft_' => 'UpdraftPlus',
     'updraft_lock_' => 'UpdraftPlus',
     'updraftplus_' => 'UpdraftPlus',
     'updraftplus-' => 'UpdraftPlus',
+    // WP Optimize
     'tm_' => 'WP Optimize',
     'wpo_' => 'WP Optimize',
 	

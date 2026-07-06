@@ -181,6 +181,7 @@ return [
     'site_icon' => 'WordPress',
     'site_logo' => 'WordPress',
     'siteurl' => 'WordPress',
+	'soundcloud' => 'WordPress',
     'source_domain' => 'WordPress',
     'start_of_week' => 'WordPress',
     'sticky_posts' => 'WordPress',

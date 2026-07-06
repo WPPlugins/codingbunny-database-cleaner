@@ -132,6 +132,10 @@ return [
     /** ================= Checkout Field Editor for WooCommerce ================= */
     'thwcfd_' => 'Checkout Field Editor for WooCommerce',
 	
+	/** === E === */
+    /** ================= EU Order Withdrawal Button for WooCommerce ================= */
+    'eu_owb_' => 'EU Order Withdrawal Button for WooCommerce',
+	
 	/** === G === */
     /** ================= Google for WooCommerce ================= */
     'gla_' => 'Google for WooCommerce',

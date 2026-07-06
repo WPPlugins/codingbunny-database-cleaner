@@ -54,6 +54,7 @@ return [
     /** ================= JetFormBuilder ================= */
     'jet_fb_' => 'JetFormBuilder',
     'jet_form_builder_' => 'JetFormBuilder',
+	'jet-form-builder' => 'JetFormBuilder',
     '_jf_' => 'JetFormBuilder',
     'jfb-' => 'JetFormBuilder',
     'jfb_' => 'JetFormBuilder',
