@@ -228,6 +228,9 @@ return [
     'cky_' => 'CookieYes',
 	'cookieyes_' => 'CookieYes',
 	
+    /** ================= Core Framework ================= */
+    'core_framework_' => 'Core Framework',
+	
     /** ================= CTX Feed ================= */
     'wf_' => 'CTX Feed',
 	'wfpklist_' => 'CTX Feed',
@@ -437,10 +440,6 @@ return [
     'iawp_' => ['Independent Analytics', 'Independent Analytics Pro'],
 	'independent_analytics_' => ['Independent Analytics', 'Independent Analytics Pro'],
 
-    /** ================= iThemes Security ================= */
-    'ithemes-security' => 'iThemes Security',
-    'itsec_' => 'iThemes Security',
-
     /** ================= Iubenda ================= */
     'iubenda_' => 'Iubenda',
 
@@ -479,6 +478,10 @@ return [
     // Kadence Blocks
     'kb_' => 'Kadence Blocks',
     'kadenceblocks_' => 'Kadence Blocks',
+    // Kadence Security
+    'ithemes-security' => 'Kadence Security',
+    'itsec_' => 'Kadence Security',
+	'itsec-' => 'Kadence Security',
     // LearnDash
     'learndash' => 'LearnDash',
     'learndash_' => 'LearnDash',
@@ -486,7 +489,7 @@ return [
     // ***
     'stellar_' => ['Kadence', 'LearnDash', 'SolidWP', 'The Events Calendar', 'Kadence Security', 'Kadence Shop Kit', 'Kadence Memberships'],
     'stellarwp_' => ['Kadence', 'LearnDash', 'SolidWP', 'The Events Calendar', 'Kadence Security', 'Kadence Shop Kit', 'Kadence Memberships'],
-
+	
     /** ================= LiteSpeed Cache ================= */
     'litespeed' => 'LiteSpeed Cache',
     'litespeed_' => 'LiteSpeed Cache',
