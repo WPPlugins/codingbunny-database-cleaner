@@ -186,6 +186,9 @@ return [
     'cbio_' => 'CodingBunny Image Optimizer',
     'coding-bunny-image-optimizer' => 'CodingBunny Image Optimizer',
     'coding_bunny_image_optimizer_' => 'CodingBunny Image Optimizer',
+	// CodingBunny Image Protector
+    'cbip_' => 'CodingBunny Image Protector',
+	'cbip-' => 'CodingBunny Image Protector',
     // CodingBunny Image Watermarker
     'cbiw_' => 'CodingBunny Image Watermarker',
     // CodingBunny LLMs.txt Generator
@@ -199,6 +202,9 @@ return [
 	'cmplz_' => 'Complianz',
     'cmplz-' => 'Complianz',
     'complianz_' => 'Complianz',
+	
+    /** ================= CompressX - AVIF & WebP Converter ================= */
+    'compressx_' => 'CompressX - AVIF & WebP Converter',
 
     /** ================= Contact Form 7 ================= */
     'wpcf7_' => 'Contact Form 7',
@@ -315,9 +321,16 @@ return [
     /** ================= File Manager ================= */
     'wpfm_' => 'File Manager',
 	'fm_key' => 'File Manager',
+	
+	/** ================= Filter Everything ================= */
+    'flrt_' => 'Filter Everything',
+	'wpc_' => 'Filter Everything',
 		
     /** ================= Firelight Lightbox ================= */
     'easy_fancybox_' => 'Firelight Lightbox',
+	
+	/** ================= Flipa — PDF Flipbook ================= */
+    'flipa_' => 'Flipa — PDF Flipbook',
 
     /** ================= Fluent Plugins ================= */
     // FluentAuth
@@ -376,6 +389,10 @@ return [
     'fs_data_sync_blocksy-companion' => 'Freemius',
 
     /** === G === */
+    /** ================= GDPR Cookie Compliance ================= */
+    'gdpr_cc_' => 'GDPR Cookie Compliance',
+	'gdpr_cookie_' => 'GDPR Cookie Compliance',
+	
     /** ================= GDPR Cookie Consent ================= */
     '_cli_cookie_' => 'GDPR Cookie Consent',
     'CLIdefaultstate' => 'GDPR Cookie Consent',
@@ -552,10 +569,17 @@ return [
     /** ================= Meow Gallery ================= */
     'mgl_' => 'Meow Gallery',
 
-    /** ================= Meta Box ================= */
-    'mb_' => 'Meta Box',
-    'meta_box_' => 'Meta Box',
-    'rwmb_' => 'Meta Box',
+    /** ================= Meta Box Plugins ================= */
+    'mb_' => ['Meta Box', 'Meta Box AIO'],
+	'mb-' => ['Meta Box', 'Meta Box AIO'],
+	'mbb_' => ['Meta Box', 'Meta Box AIO'],
+    'meta_box_' => ['Meta Box', 'Meta Box AIO'],
+	'meta-box' => ['Meta Box', 'Meta Box AIO'],
+    'rwmb_' => ['Meta Box', 'Meta Box AIO'],
+	
+	'aioseo_activation_redirect' => 'Meta Box AIO',
+	'optin_monster_api_activation_redirect_disabled' => 'Meta Box AIO',
+	'wpforms_activation_redirect' => 'Meta Box AIO',
 
     /** ================= MetaSlider Plugins ================= */
     // MetaSlider Slideshow
@@ -625,6 +649,9 @@ return [
     /** ================= OptinMonster ================= */
     'optinmonster' => 'OptinMonster',
 	'optin_monster_' => 'OptinMonster',
+	
+    /** ================= OMGF ================= */
+    'omgf_' => 'OMGF',
 
     /** === P === */
     /** ================= Packlink PRO Shipping ================= */
@@ -762,6 +789,9 @@ return [
     '_shortpixel_' => 'ShortPixel',
     'shortpixel_' => 'ShortPixel',
     'wp-short-' => 'ShortPixel',
+	
+    /** ================= Simple Author Box ================= */
+    'sab_' => 'Simple Author Box',
 
     /** ================= Simple Calendar ================= */
     'simpleCalendar_' => 'Simple Calendar',
@@ -782,6 +812,11 @@ return [
     /** ================= Slim SEO ================= */
     'slim_seo_' => 'Slim SEO',
 	'slim_seo' => 'Slim SEO',
+	
+    /** ================= SlimStat Analytics ================= */
+    'slimstat_' => 'SlimStat Analytics',
+	'slim_stats' => 'SlimStat Analytics',
+	'slim_events' => 'SlimStat Analytics',
 
     /** ================= Slider Revolution ================= */
     'revslider_' => 'Slider Revolution',
@@ -1109,7 +1144,7 @@ return [
     /** ================= WP Cerber ================= */
     'cerber_' => 'WP Cerber',
     'wp_cerber_' => 'WP Cerber',
-
+	
     /** ================= WPCodeBox 2 ================= */
     'wpcb_' => 'WPCodeBox 2',
     'wpcb2_' => 'WPCodeBox 2',

@@ -19,6 +19,10 @@ trait CBDC_Admin_Report
         $sent = isset($_GET['cbdc_report']) && 'sent' === $_GET['cbdc_report'];
         $failed = isset($_GET['cbdc_report']) && 'failed' === $_GET['cbdc_report'];
 
+        $prefill_name = isset($_GET['cbdc_prefill_name']) ? sanitize_text_field(wp_unslash($_GET['cbdc_prefill_name'])) : '';
+        $prefill_plugin = isset($_GET['cbdc_prefill_plugin']) ? sanitize_text_field(wp_unslash($_GET['cbdc_prefill_plugin'])) : '';
+        $prefill_notes = isset($_GET['cbdc_prefill_notes']) ? sanitize_text_field(wp_unslash($_GET['cbdc_prefill_notes'])) : '';
+
         $logo_file = CBDC_PLUGIN_DIR . 'assets/images/cbdc-logo.svg';
         $logo_url = file_exists($logo_file) ? CBDC_PLUGIN_URL . 'assets/images/cbdc-logo.svg' : '';
 
@@ -57,8 +61,16 @@ trait CBDC_Admin_Report
             </div>
         </div>
 
-        <div class="cbdc-layout">
-            <div class="cbdc-content cbdc-report-content">
+        <div class="cbdc-pf-report-columns">
+            <div class="cbdc-pf-report-col cbdc-pf-report-col--finder">
+                <h2><?php esc_html_e('Prefix Finder', 'codingbunny-database-cleaner'); ?></h2>
+                <?php
+                $this->render_prefix_finder_panel();
+                $this->render_prefix_finder_settings_panel();
+                ?>
+            </div>
+
+            <div class="cbdc-pf-report-col cbdc-pf-report-col--report cbdc-content cbdc-report-content">
                 <div class="cbdc-report-header">
                     <h2><?php esc_html_e('Report an Unknown Match', 'codingbunny-database-cleaner'); ?></h2>
                     <p class="cbdc-report-intro">
@@ -112,6 +124,7 @@ trait CBDC_Admin_Report
                                class="cbdc-report-input"
                                placeholder="<?php esc_attr_e('e.g. cbdc_termmeta_state', 'codingbunny-database-cleaner'); ?>"
                                maxlength="500"
+                               value="<?php echo esc_attr($prefill_name); ?>"
                                required
                                aria-required="true" />
                         <p class="cbdc-report-hint"><?php esc_html_e('Copy the exact name or key as shown in the plugin.', 'codingbunny-database-cleaner'); ?></p>
@@ -136,7 +149,7 @@ trait CBDC_Admin_Report
                             <?php if (!empty($cbdc_all_plugins)): ?>
                                 <optgroup label="<?php esc_attr_e('Plugins', 'codingbunny-database-cleaner'); ?>">
                                     <?php foreach ($cbdc_all_plugins as $cbdc_plugin_data): ?>
-                                        <option value="<?php echo esc_attr($cbdc_plugin_data['Name']); ?>">
+                                        <option value="<?php echo esc_attr($cbdc_plugin_data['Name']); ?>" <?php selected($prefill_plugin, $cbdc_plugin_data['Name']); ?>>
                                             <?php echo esc_html($cbdc_plugin_data['Name']); ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -145,15 +158,15 @@ trait CBDC_Admin_Report
                             <?php if (!empty($cbdc_all_themes)): ?>
                                 <optgroup label="<?php esc_attr_e('Themes', 'codingbunny-database-cleaner'); ?>">
                                     <?php foreach ($cbdc_all_themes as $cbdc_theme): ?>
-                                        <option value="<?php echo esc_attr($cbdc_theme->get('Name')); ?>">
+                                        <option value="<?php echo esc_attr($cbdc_theme->get('Name')); ?>" <?php selected($prefill_plugin, $cbdc_theme->get('Name')); ?>>
                                             <?php echo esc_html($cbdc_theme->get('Name')); ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </optgroup>
                             <?php endif; ?>
                             <optgroup label="<?php esc_attr_e('Other', 'codingbunny-database-cleaner'); ?>">
-                                <option value="WordPress core"><?php esc_html_e('WordPress core', 'codingbunny-database-cleaner'); ?></option>
-                                <option value="Unknown"><?php esc_html_e('Unknown / not sure', 'codingbunny-database-cleaner'); ?></option>
+                                <option value="WordPress core" <?php selected($prefill_plugin, 'WordPress core'); ?>><?php esc_html_e('WordPress core', 'codingbunny-database-cleaner'); ?></option>
+                                <option value="Unknown" <?php selected($prefill_plugin, 'Unknown'); ?>><?php esc_html_e('Unknown / not sure', 'codingbunny-database-cleaner'); ?></option>
                             </optgroup>
                         </select>
                     </div>
@@ -168,7 +181,7 @@ trait CBDC_Admin_Report
                                   class="cbdc-report-textarea"
                                   rows="4"
                                   maxlength="1000"
-                                  placeholder="<?php esc_attr_e('Any additional context that might help us identify the origin…', 'codingbunny-database-cleaner'); ?>"></textarea>
+                                  placeholder="<?php esc_attr_e('Any additional context that might help us identify the origin…', 'codingbunny-database-cleaner'); ?>"><?php echo esc_textarea($prefill_notes); ?></textarea>
                     </div>
 
                     <div class="notice notice-info inline cbdc-report-notice">

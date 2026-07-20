@@ -2,7 +2,7 @@
 /**
  * Plugin Name: CodingBunny Database Cleaner
  * Description: User-friendly tool to inspect, clean and optimize your WordPress database.
- * Version:     1.2.4
+ * Version:     1.3.0
  * Requires at least: 6.2
  * Requires PHP: 8.2
  * Author:      CodingBunny
@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
 }
 define('CBDC_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('CBDC_PLUGIN_URL', plugin_dir_url(__FILE__));
-define('CBDC_PLUGIN_VERSION', '1.2.4');
+define('CBDC_PLUGIN_VERSION', '1.3.0');
 $cbdc_includes = [
     'includes/functions-generic.php',
     'includes/functions-autoclean.php',
@@ -41,6 +41,7 @@ $cbdc_includes = [
     'includes/value-preview-table.php',
     'includes/value-preview-modal-table.php',
     'includes/class-cbdc-report.php',
+    'includes/class-cbdc-prefix-finder.php',
     'includes/class-cbdc-admin.php',
 ];
 foreach ($cbdc_includes as $cbdc_file) {

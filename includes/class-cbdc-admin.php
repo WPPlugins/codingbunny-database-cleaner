@@ -23,6 +23,7 @@ class CBDC_Admin
     use CBDC_Admin_Term_Relationships;
     use CBDC_Admin_OembedCache;
     use CBDC_Admin_Report;
+    use CBDC_Admin_PrefixFinder;
 
     const META_TABLES_STATE = 'cbdc_tables_state';
     const META_OPTIONS_STATE = 'cbdc_options_state';
@@ -119,6 +120,8 @@ class CBDC_Admin
         add_action('admin_post_cbdc_delete_oembed_single', [$this, 'handle_delete_oembed_single']);
 
         add_action('admin_post_cbdc_enhanced_cleanup', [$this, 'handle_enhanced_cleanup']);
+
+        $this->register_prefix_finder_hooks();
     }
 
     private function get_orphaned_meta_count_and_bytes(string $meta_table, string $meta_fk, string $parent_table, string $parent_pk): array
@@ -688,7 +691,9 @@ class CBDC_Admin
 
     public function enqueue_assets($hook): void
     {
-        if (false === strpos($hook, 'codingbunny-database-cleaner') && false === strpos($hook, 'cbdc-report-match')) {
+        $this->enqueue_prefix_finder_assets($hook);
+
+        if (false === strpos($hook, 'codingbunny-database-cleaner') && false === strpos($hook, 'cbdc-report-match') && false === strpos($hook, 'cbdc-prefix-finder')) {
             return;
         }
 

@@ -317,6 +317,10 @@ function cbdc_pattern_match_score($p, $needle_lc, $needle_original)
     $p_len = mb_strlen($p_lc, 'UTF-8');
     $last = substr($p_lc, -1);
 
+    if ($needle_lc === $p_lc) {
+        return ['score' => 4, 'len' => $p_len];
+    }
+
     if ($p_len > 0 && ('_' === $last || '-' === $last)) {
         return 0 === mb_strpos($needle_lc, $p_lc, 0, 'UTF-8') ? ['score' => 3, 'len' => $p_len] : null;
     }

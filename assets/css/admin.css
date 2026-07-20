@@ -1052,8 +1052,36 @@ input[type="number"],
    11. REPORT
    ========================================================================== */
 
+.cbdc-pf-report-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+    margin-top: 16px;
+}
+
+@media (max-width: 1180px) {
+    .cbdc-pf-report-columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+.cbdc-pf-report-col {
+    min-width: 0;
+}
+
+.cbdc-pf-report-col h2 {
+    margin-top: 0;
+    font-size: var(--cbdc-small-title);
+    color: var(--cbdc-black);
+}
+
+.cbdc-pf-report-col .cbdc-pf-card {
+    max-width: none;
+}
+
 .cbdc-report-content {
-    max-width: 680px;
+    max-width: none;
 }
 
 .cbdc-report-header h2 {
@@ -1216,4 +1244,174 @@ input[type="number"],
 
 .cbdc-ai-insight--clean .cbdc-ai-insight__icon {
     color: var(--cbdc-green);
+}
+/* ==========================================================================
+   PREFIX FINDER
+   ========================================================================== */
+.cbdc-pf-intro {
+    max-width: 720px;
+    color: var(--cbdc-black);
+}
+
+.cbdc-pf-card {
+    background: var(--cbdc-white);
+    border: 1px solid var(--cbdc-gray);
+    border-radius: 4px;
+    padding: 20px;
+    margin-bottom: 24px;
+    max-width: 900px;
+}
+
+.cbdc-pf-label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.cbdc-pf-search-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.cbdc-pf-search-row .regular-text {
+    min-width: 320px;
+}
+
+.cbdc-pf-spinner {
+    margin-top: 12px;
+    font-style: italic;
+    color: var(--cbdc-black);
+}
+
+#cbdc-pf-results .cbdc-ai-insight {
+    margin-top: 14px;
+}
+
+.cbdc-pf-empty {
+    margin-top: 14px;
+    color: var(--cbdc-black);
+}
+
+.cbdc-ai-insight__body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cbdc-pf-narrative__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cbdc-pf-type-badge {
+    display: inline-block;
+    font-size: var(--cbdc-small-text);
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    background: var(--cbdc-gray);
+    color: var(--cbdc-black);
+}
+
+.cbdc-pf-type-plugin {
+    background: var(--cbdc-blue);
+    color: var(--cbdc-wine);
+}
+
+.cbdc-pf-type-theme {
+    background: var(--cbdc-secondary);
+    color: var(--cbdc-wine);
+}
+
+.cbdc-pf-type-unknown {
+    background: var(--cbdc-gray);
+    color: var(--cbdc-black);
+}
+
+.cbdc-pf-score {
+    display: inline-block;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 3px;
+}
+
+.cbdc-pf-score--high {
+    background: rgba(10, 135, 90, 0.12);
+    color: var(--cbdc-green);
+}
+
+.cbdc-pf-score--medium {
+    background: rgba(240, 184, 73, 0.16);
+    color: #8a6100;
+}
+
+.cbdc-pf-score--low {
+    background: rgba(220, 38, 38, 0.1);
+    color: var(--cbdc-red);
+}
+
+.cbdc-pf-ai-block {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--cbdc-gray);
+}
+
+.cbdc-pf-ai-guess {
+    margin-top: 12px;
+    padding: 14px;
+    background: #f7f8fa;
+    border-radius: 4px;
+    border-left: 3px solid var(--cbdc-primary);
+}
+
+.cbdc-pf-ai-confidence {
+    margin: 6px 0;
+}
+
+.cbdc-pf-ai-reasoning {
+    color: #555;
+    font-size: var(--cbdc-text);
+    margin: 0;
+}
+
+.cbdc-pf-error {
+    color: var(--cbdc-red);
+    font-weight: 600;
+}
+
+.cbdc-pf-report-col--finder .button-primary,
+#cbdc-pf-ai-btn,
+.cbdc-pf-report-btn {
+    background: var(--cbdc-primary) !important;
+    border-color: var(--cbdc-primary) !important;
+    color: var(--cbdc-white) !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+
+.cbdc-pf-report-col--finder .button-primary:hover,
+.cbdc-pf-report-col--finder .button-primary:focus,
+#cbdc-pf-ai-btn:hover,
+#cbdc-pf-ai-btn:focus,
+.cbdc-pf-report-btn:hover,
+.cbdc-pf-report-btn:focus {
+    background: var(--cbdc-primary) !important;
+    border-color: var(--cbdc-primary) !important;
+    color: var(--cbdc-white) !important;
+    opacity: 0.7;
+}
+
+.cbdc-pf-report-btn {
+    margin-top: 2px;
+}
+
+.cbdc-pf-ai-actions {
+    margin-top: 10px;
 }
