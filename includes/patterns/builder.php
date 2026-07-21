@@ -39,4 +39,10 @@ return [
     'elementor' => 'Elementor',
     'elementor_' => 'Elementor',
     'elementor_pro_' => 'Elementor Pro',
+	'widget_elementor-' => 'Elementor Pro',
+	
+    /** ================= WPBakery Page Builder ================= */
+    'js_composer_' => 'WPBakery Page Builder',
+    'vc_' => 'WPBakery Page Builder',
+    'wpb_' => 'WPBakery Page Builder',
 ];

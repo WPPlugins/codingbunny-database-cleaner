@@ -63,10 +63,9 @@ trait CBDC_Admin_Report
 
         <div class="cbdc-pf-report-columns">
             <div class="cbdc-pf-report-col cbdc-pf-report-col--finder">
-                <h2><?php esc_html_e('Prefix Finder', 'codingbunny-database-cleaner'); ?></h2>
+                <h2><?php esc_html_e('Prefix Scanner', 'codingbunny-database-cleaner'); ?></h2>
                 <?php
                 $this->render_prefix_finder_panel();
-                $this->render_prefix_finder_settings_panel();
                 ?>
             </div>
 

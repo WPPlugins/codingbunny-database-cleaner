@@ -1,5 +1,4 @@
 <?php
-
 return [
     /** ================= Divi Integration Addon ================= */
 

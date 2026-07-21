@@ -67,6 +67,7 @@ return [
 	'orders-' => 'WooCommerce',
     'pa_' => 'WooCommerce',
     'paying_customer' => 'WooCommerce',
+	'personalizedproduct_db_version' => 'WooCommerce',
     'pricelist_id' => 'WooCommerce',
 	'processors_updating' => 'WooCommerce',
     'product' => 'WooCommerce',
@@ -83,6 +84,7 @@ return [
     'view_order' => 'WooCommerce',
     'wc_' => 'WooCommerce',
 	'wc-' => 'WooCommerce',
+	'widget_woocommerce_' => 'WooCommerce',
     'woocommerce' => 'WooCommerce',
     'woocommerce_' => 'WooCommerce',
 	'woocommerce_paypal_settings' => 'WooCommerce',
@@ -92,10 +94,12 @@ return [
     /** ================= Advanced Shipment Tracking for WooCommerce ================= */
     '_ast_' => 'Advanced Shipment Tracking for WooCommerce',
 	'ast_' => 'Advanced Shipment Tracking for WooCommerce',
+	'ts4wc_' => 'Advanced Shipment Tracking for WooCommerce',
 	'woo_shippment_' => 'Advanced Shipment Tracking for WooCommerce',
 	
     /** ================= Advanced Woo Search ================= */
     'aws_' => 'Advanced Woo Search',
+	'widget_aws_' => 'Advanced Woo Search',
 	
     /** ================= Amazon Pay for WooCommerce ================= */
     'amazon_api_version' => 'Amazon Pay for WooCommerce',
@@ -128,17 +132,28 @@ return [
 	'wcf_' => 'Cart Abandonment Recovery for WooCommerce',
 	'wcar_' => 'Cart Abandonment Recovery for WooCommerce',
 	'wcar-' => 'Cart Abandonment Recovery for WooCommerce',
-	
+		
     /** ================= Checkout Field Editor for WooCommerce ================= */
     'thwcfd_' => 'Checkout Field Editor for WooCommerce',
+	
+    /** ================= Currency Switcher for WooCommerce ================= */
+    'alg_currency_switcher_' => 'Currency Switcher for WooCommerce',
+	'alg_wc_currency_switcher_' => 'Currency Switcher for WooCommerce',
+	'wpw_currency_switcher_' => 'Currency Switcher for WooCommerce',
+	'wpwham_currency_switcher_' => 'Currency Switcher for WooCommerce',
 	
 	/** === E === */
     /** ================= EU Order Withdrawal Button for WooCommerce ================= */
     'eu_owb_' => 'EU Order Withdrawal Button for WooCommerce',
 	
-	/** === G === */
+	/** === G ===
+	 /** ================= Germanized for WooCommerce ================= */
+    'woocommerce_gzd_' => 'Germanized for WooCommerce',
+	'_wc_gzd_' => 'Germanized for WooCommerce',
+	
     /** ================= Google for WooCommerce ================= */
     'gla_' => 'Google for WooCommerce',
+	'gla/' => 'Google for WooCommerce',
 	
 	/** === H === */
     /** ================= HUSKY – Products Filter Professional for WooCommerce ================= */
@@ -195,6 +210,9 @@ return [
     'wbte_sc_' => 'Smart Coupons For WooCommerce Coupons',
 	'_wt_' => 'Smart Coupons For WooCommerce Coupons',
 	
+    /** ================= Swatchly ================= */
+    'swatchly_' => 'Swatchly',
+	
 	/** === T === */
     /** ================= TemplateInvaders plugins ================= */
     'tinvwl_' => 'TI WooCommerce Wishlist',
@@ -208,8 +226,30 @@ return [
     'cfvsw_' => 'Variation Swatches for WooCommerce',
 	
 	/** === W === */
+	
+    /** ================= WebAppick Plugins ================= */
+    // Challan - PDF Invoice & Packing Slip for WooCommerce
+    'challan_' => 'Challan - PDF Invoice & Packing Slip for WooCommerce',
+	'woo-invoice-' => 'Challan - PDF Invoice & Packing Slip for WooCommerce',
+	'wpifw_' => 'Challan - PDF Invoice & Packing Slip for WooCommerce',
+	'webappick-pdf-invoice-for-woocommerce_allow_tracking' => 'Challan - PDF Invoice & Packing Slip for WooCommerce',
+	
+	// CTX Feed
+    'wf_' => 'CTX Feed',
+	'wfpklist_' => 'CTX Feed',
+	'woo-feed-free-activation-time' => 'CTX Feed',
+	'__woo_feed_cache_' => 'CTX Feed',
+	'webappick-product-feed-for-woocommerce_allow_tracking' => 'CTX Feed',
+	
+    // Disco
+    'disco_' => 'Disco',
+	'disco-' => 'Disco',
+	
     /** ================= WebToffee Plugins ================= */
+	// WebToffee EU Order Withdrawal Button for WooCommerce
 	'wbte_' => 'WebToffee EU Order Withdrawal Button for WooCommerce',
+	
+	// WebToffee WooCommerce PDF Invoices
     'update_empty_invoice_number_count' => 'WebToffee WooCommerce PDF Invoices',
 	'wt_' => 'WebToffee WooCommerce PDF Invoices',
 	'wcpdf_' => 'WebToffee WooCommerce PDF Invoices',
@@ -217,6 +257,7 @@ return [
 	'wf_pklist_' => 'WebToffee WooCommerce PDF Invoices',
 	'wf_woocommerce_' => 'WebToffee WooCommerce PDF Invoices',
 	'Wf_Woocommerce_' => 'WebToffee WooCommerce PDF Invoices',
+	'_created_document' => 'WebToffee WooCommerce PDF Invoices',
 	
 	/** ================= WooCommerce Price Based on Country ================= */
 	'_wcpay_feature_customer_multi_currency' => 'WooCommerce Price Based on Country',
