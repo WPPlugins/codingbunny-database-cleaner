@@ -4,7 +4,7 @@ Tags: database, clean, optimize, performance, schedule
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.0
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,7 +148,11 @@ PHP 8.2 or later.
 
 == Changelog ==
 
-= 1.3.1 – July 21, 2026 =
+= 1.4.0 – 07/27/2026 =
+* Improved: added recognition for additional plugins
+* Improved: improved Prefix Scanner
+
+= 1.3.1 – 07/21/2026 =
 * Improvement: The Prefix Finder recognition system has been redesigned and renamed Prefix Scanner. Thanks to a direct connection to the WordPress repository APIs, it is no longer necessary to use artificial intelligence to identify database elements.
 * Improvement: Added recognition for additional plugins
 * Fix: Corrected the recognition of certain plugins

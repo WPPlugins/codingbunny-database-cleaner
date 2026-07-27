@@ -1102,8 +1102,8 @@ input[type="number"],
 .cbdc-report-form {
     background: var(--cbdc-white);
     border: 1px solid var(--cbdc-gray);
-    border-radius: 0;
-    padding: 24px;
+    border-radius: 4px;
+    padding: 20px;
 }
 
 .cbdc-report-field {
@@ -1283,6 +1283,115 @@ input[type="number"],
     margin-top: 12px;
     font-style: italic;
     color: var(--cbdc-black);
+}
+
+/* Stage checklist (Local database / Code / WordPress.org) --------------- */
+.cbdc-pf-stages {
+    margin-top: 16px;
+}
+
+.cbdc-pf-stages__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cbdc-pf-stage {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--cbdc-gray);
+    border-left: 3px solid var(--cbdc-gray);
+    border-radius: 3px;
+    background: #fafbfc;
+}
+
+.cbdc-pf-stage__icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cbdc-pf-stage__body {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.cbdc-pf-stage__label {
+    font-weight: 600;
+    color: var(--cbdc-black);
+    font-size: var(--cbdc-text);
+}
+
+.cbdc-pf-stage__detail {
+    color: #6b7280;
+    font-size: var(--cbdc-small-text);
+}
+
+.cbdc-pf-stage.is-pending {
+    border-left-color: var(--cbdc-gray);
+}
+
+.cbdc-pf-stage.is-pending .cbdc-pf-stage__icon {
+    color: #9aa5b1;
+}
+
+.cbdc-pf-stage.is-running {
+    border-left-color: var(--cbdc-blue);
+    background: #f0f7fb;
+}
+
+.cbdc-pf-stage.is-running .cbdc-pf-stage__icon {
+    color: var(--cbdc-blue);
+    animation: cbdc-pf-stage-spin 0.9s linear infinite;
+}
+
+.cbdc-pf-stage.is-ok {
+    border-left-color: var(--cbdc-green);
+    background: #eaf7f1;
+}
+
+.cbdc-pf-stage.is-ok .cbdc-pf-stage__icon {
+    color: var(--cbdc-green);
+}
+
+.cbdc-pf-stage.is-error {
+    border-left-color: var(--cbdc-red);
+    background: #fdecec;
+}
+
+.cbdc-pf-stage.is-error .cbdc-pf-stage__icon {
+    color: var(--cbdc-red);
+}
+
+.cbdc-pf-stage.is-error .cbdc-pf-stage__detail {
+    color: var(--cbdc-red);
+}
+
+.cbdc-pf-stage.is-skipped {
+    border-left-color: var(--cbdc-gray);
+    opacity: 0.7;
+}
+
+.cbdc-pf-stage.is-skipped .cbdc-pf-stage__icon {
+    color: #9aa5b1;
+}
+
+@keyframes cbdc-pf-stage-spin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
 }
 
 #cbdc-pf-results .cbdc-ai-insight {

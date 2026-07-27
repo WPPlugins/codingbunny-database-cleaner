@@ -1,239 +1,134 @@
 <?php
+
+defined('CBDC_CROCOBLOCK_SUITE') || define('CBDC_CROCOBLOCK_SUITE', [
+    ['name' => 'Divi Integration Addon', 'slug' => 'jet-engine-divi-views'],
+    ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+    ['name' => 'JetBlog', 'slug' => 'jet-blog'],
+    ['name' => 'JetBlocks', 'slug' => 'jet-blocks'],
+    ['name' => 'JetBooking', 'slug' => 'jet-booking'],
+    ['name' => 'JetCompareWishlist', 'slug' => 'jet-compare-wishlist'],
+    ['name' => 'JetElements', 'slug' => 'jet-elements'],
+	['name' => 'JetElements Dynamic Data', 'slug' => 'jet-elements-dynamic-data'],
+    ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+    ['name' => 'JetMenu', 'slug' => 'jet-menu'],
+    ['name' => 'JetMessenger', 'slug' => 'jet-messenger'],
+    ['name' => 'JetPopup', 'slug' => 'jet-popup'],
+    ['name' => 'JetProductGallery', 'slug' => 'jet-woo-product-gallery'],
+    ['name' => 'JetProductTables', 'slug' => 'jet-product-tables'],
+    ['name' => 'JetReviews', 'slug' => 'jet-reviews'],
+    ['name' => 'JetSearch', 'slug' => 'jet-search'],
+    ['name' => 'JetSmartFilters', 'slug' => 'jet-smart-filters'],
+    ['name' => 'JetTabs', 'slug' => 'jet-tabs'],
+    ['name' => 'JetThemeCore', 'slug' => 'jet-theme-core'],
+    ['name' => 'JetTricks', 'slug' => 'jet-tricks'],
+    ['name' => 'JetWooBuilder', 'slug' => 'jet-woo-builder'],
+]);
+
 return [
     /** ================= Divi Integration Addon ================= */
 
     /** ================= Jet Appointments Booking ================= */
 
-    'jet_appointments' => 'Jet Appointments Booking',
-    'jet_appointments-' => 'Jet Appointments Booking',
-    'jet-appointments-' => 'Jet Appointments Booking',
-    'jet_appointments_' => 'Jet Appointments Booking',
-	'jet_appointment' => 'Jet Appointments Booking',
-    'jet_apb_' => 'Jet Appointments Booking',
+    'jet_appointments' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+    'jet_appointments-' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+    'jet-appointments-' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+    'jet_appointments_' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+    'jet_appointment' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+    'jet_apb_' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
 
     /** ================= JetBlog ================= */
 
-    'jet-blog-' => 'JetBlog',
+    'jet-blog-' => ['name' => 'JetBlog', 'slug' => 'jet-blog'],
 
     /** ================= JetBlocks ================= */
 
-    'jet-blocks-' => 'JetBlocks',
+    'jet-blocks-' => ['name' => 'JetBlocks', 'slug' => 'jet-blocks'],
 
     /** ================= JetBooking ================= */
 
-    'jet-abaf' => 'JetBooking',
-    'jet_apartment_' => 'JetBooking',
-    'jet-booking-' => 'JetBooking',
-    'jet-booking_' => 'JetBooking',
-    'jet_booking_' => 'JetBooking',
-    'jet_bookings_' => 'JetBooking',
+    'jet-abaf' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
+    'jet_apartment_' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
+    'jet-booking-' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
+    'jet-booking_' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
+    'jet_booking_' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
+    'jet_bookings_' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
 
     /** ================= JetCompareWishlist ================= */
 
-    'jet-cw-' => 'JetCompareWishlist',
+    'jet-cw-' => ['name' => 'JetCompareWishlist', 'slug' => 'jet-compare-wishlist'],
 
     /** ================= JetElements ================= */
 
-    'jet-elements-' => 'JetElements',
+    'jet-elements-' => ['name' => 'JetElements', 'slug' => 'jet-elements'],
 
     /** ================= JetEngine ================= */
 
-    '_entry_type' => 'JetEngine',
-    '_jet_engine_' => 'JetEngine',
-    '_listing_data' => 'JetEngine',
-    '_listing_type' => 'JetEngine',
-    '_query_id' => 'JetEngine',
-    'jet_cache_' => 'JetEngine',
-    'jet_cct_' => 'JetEngine',
-    'jet-engine' => 'JetEngine',
-    'jet_post_types' => 'JetEngine',
-    'jet_rel_' => 'JetEngine',
-    'jet_taxonomies' => 'JetEngine',
+    '_entry_type' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    '_jet_engine_' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    '_listing_data' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    '_listing_type' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    '_query_id' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    'jet_cache_' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    'jet_cct_' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    'jet-engine' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    'jet_post_types' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    'jet_rel_' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+    'jet_taxonomies' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
 
     /** ================= JetFormBuilder ================= */
-    'jet_fb_' => 'JetFormBuilder',
-    'jet_form_builder_' => 'JetFormBuilder',
-	'jet-form-builder' => 'JetFormBuilder',
-    '_jf_' => 'JetFormBuilder',
-    'jfb-' => 'JetFormBuilder',
-    'jfb_' => 'JetFormBuilder',
+    'jet_fb_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+    'jet_form_builder_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+    'jet-form-builder' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+    '_jf_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+    'jfb-' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+    'jfb_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
 
     /** ================= JetMenu ================= */
-    'jet_menu_' => 'JetMenu',
-    'jet-menu-' => 'JetMenu',
+    'jet_menu_' => ['name' => 'JetMenu', 'slug' => 'jet-menu'],
+    'jet-menu-' => ['name' => 'JetMenu', 'slug' => 'jet-menu'],
 
     /** ================= JetMessenger ================= */
-    'jet_messenger_' => 'JetMessenger',
+    'jet_messenger_' => ['name' => 'JetMessenger', 'slug' => 'jet-messenger'],
 
     /** ================= JetPopup ================= */
-    'jet-popup-' => 'JetPopup',
+    'jet-popup-' => ['name' => 'JetPopup', 'slug' => 'jet-popup'],
 
     /** ================= JetProductGallery ================= */
-    'jet-woo-product-gallery-' => 'JetProductGallery',
+    'jet-woo-product-gallery-' => ['name' => 'JetProductGallery', 'slug' => 'jet-woo-product-gallery'],
 
     /** ================= JetProductTables ================= */
 
     /** ================= JetReviews ================= */
-    'jet_reviews' => 'JetReviews',
-    'jet-reviews-' => 'JetReviews',
-    'jet_review_' => 'JetReviews',
+    'jet_reviews' => ['name' => 'JetReviews', 'slug' => 'jet-reviews'],
+    'jet-reviews-' => ['name' => 'JetReviews', 'slug' => 'jet-reviews'],
+    'jet_review_' => ['name' => 'JetReviews', 'slug' => 'jet-reviews'],
 
     /** ================= JetSearch ================= */
-    'jet_ajax_search_' => 'JetSearch',
-    'jet_search_' => 'JetSearch',
+    'jet_ajax_search_' => ['name' => 'JetSearch', 'slug' => 'jet-search'],
+    'jet_search_' => ['name' => 'JetSearch', 'slug' => 'jet-search'],
 
     /** ================= JetSmartFilters ================= */
-    'jsf_' => 'JetSmartFilters',
-    'jet_smart_filters_' => 'JetSmartFilters',
+    'jsf_' => ['name' => 'JetSmartFilters', 'slug' => 'jet-smart-filters'],
+    'jet_smart_filters_' => ['name' => 'JetSmartFilters', 'slug' => 'jet-smart-filters'],
 
     /** ================= JetTabs ================= */
-    'jet-tabs-' => 'JetTabs',
+    'jet-tabs-' => ['name' => 'JetTabs', 'slug' => 'jet-tabs'],
 
     /** ================= JetThemeCore ================= */
-    'jet_theme_core_' => 'JetThemeCore',
+    'jet_theme_core_' => ['name' => 'JetThemeCore', 'slug' => 'jet-theme-core'],
 
     /** ================= JetTricks ================= */
-    'jet-apb-' => 'JetTricks',
+    'jet-apb-' => ['name' => 'JetTricks', 'slug' => 'jet-tricks'],
 
     /** ================= JetWooBuilder ================= */
-    'jet-woo-builder-' => 'JetWooBuilder',
+    'jet-woo-builder-' => ['name' => 'JetWooBuilder', 'slug' => 'jet-woo-builder'],
 
-    /** ================= Crocoblock ================= */
-    'jet_cache' => [
-        'Divi Integration Addon',
-        'Jet Appointments Booking',
-        'JetBlog',
-        'JetBlocks',
-        'JetBooking',
-        'JetElements',
-        'JetEngine',
-        'JetCompareWishlist',
-        'JetMenu',
-        'JetMessenger',
-        'JetPopup',
-        'JetProductGallery',
-        'JetProductTables',
-        'JetReviews',
-        'JetSearch',
-        'JetSmartFilters',
-        'JetTabs',
-        'JetThemeCore',
-        'JetTricks',
-        'JetWooBuilder',
-    ],
-
-    'jet_external_meta' => [
-        'Divi Integration Addon',
-        'Jet Appointments Booking',
-        'JetBlog',
-        'JetBlocks',
-        'JetBooking',
-        'JetElements',
-        'JetEngine',
-        'JetCompareWishlist',
-        'JetMenu',
-        'JetMessenger',
-        'JetPopup',
-        'JetProductGallery',
-        'JetProductTables',
-        'JetReviews',
-        'JetSearch',
-        'JetSmartFilters',
-        'JetTabs',
-        'JetThemeCore',
-        'JetTricks',
-        'JetWooBuilder',
-    ],
-
-    'jet_is_modify_tm_license_data' => [
-        'Divi Integration Addon',
-        'Jet Appointments Booking',
-        'JetBlog',
-        'JetBlocks',
-        'JetBooking',
-        'JetElements',
-        'JetEngine',
-        'JetCompareWishlist',
-        'JetMenu',
-        'JetMessenger',
-        'JetPopup',
-        'JetProductGallery',
-        'JetProductTables',
-        'JetReviews',
-        'JetSearch',
-        'JetSmartFilters',
-        'JetTabs',
-        'JetThemeCore',
-        'JetTricks',
-        'JetWooBuilder',
-    ],
-
-    'jet-license-data' => [
-        'Divi Integration Addon',
-        'Jet Appointments Booking',
-        'JetBlog',
-        'JetBlocks',
-        'JetBooking',
-        'JetElements',
-        'JetEngine',
-        'JetCompareWishlist',
-        'JetMenu',
-        'JetMessenger',
-        'JetPopup',
-        'JetProductGallery',
-        'JetProductTables',
-        'JetReviews',
-        'JetSearch',
-        'JetSmartFilters',
-        'JetTabs',
-        'JetThemeCore',
-        'JetTricks',
-        'JetWooBuilder',
-    ],
-
-    'jet_dashboard_' => [
-        'Divi Integration Addon',
-        'Jet Appointments Booking',
-        'JetBlog',
-        'JetBlocks',
-        'JetBooking',
-        'JetElements',
-        'JetEngine',
-        'JetCompareWishlist',
-        'JetMenu',
-        'JetMessenger',
-        'JetPopup',
-        'JetProductGallery',
-        'JetProductTables',
-        'JetReviews',
-        'JetSearch',
-        'JetSmartFilters',
-        'JetTabs',
-        'JetThemeCore',
-        'JetTricks',
-        'JetWooBuilder',
-    ],
-
-    'jet-dashboard-all-config-data' => [
-        'Divi Integration Addon',
-        'Jet Appointments Booking',
-        'JetBlog',
-        'JetBlocks',
-        'JetBooking',
-        'JetElements',
-        'JetEngine',
-        'JetCompareWishlist',
-        'JetMenu',
-        'JetMessenger',
-        'JetPopup',
-        'JetProductGallery',
-        'JetProductTables',
-        'JetReviews',
-        'JetSearch',
-        'JetSmartFilters',
-        'JetTabs',
-        'JetThemeCore',
-        'JetTricks',
-        'JetWooBuilder',
-    ],
+    /** ================= Crocoblock (common prefixes) ================= */
+    'jet_cache' => CBDC_CROCOBLOCK_SUITE,
+    'jet_external_meta' => CBDC_CROCOBLOCK_SUITE,
+    'jet_is_modify_tm_license_data' => CBDC_CROCOBLOCK_SUITE,
+    'jet-license-data' => CBDC_CROCOBLOCK_SUITE,
+    'jet_dashboard_' => CBDC_CROCOBLOCK_SUITE,
+    'jet-dashboard-all-config-data' => CBDC_CROCOBLOCK_SUITE,
 ];

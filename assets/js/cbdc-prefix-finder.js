@@ -1,308 +1,485 @@
 (function () {
-    "use strict";
+	"use strict";
 
-    var cfg = window.cbdcPrefixFinder || {};
-    var i18n = cfg.i18n || {};
+	var cfg  = window.cbdcPrefixFinder || {};
+	var i18n = cfg.i18n || {};
 
-    var MAX_CHUNKS = 200;
+	var MAX_CHUNKS = 200;
 
-    function el(id) {
-        return document.getElementById(id);
-    }
+	function el(id) {
+		return document.getElementById(id);
+	}
 
-    function scoreClass(score) {
-        if (score >= 75) return "cbdc-pf-score cbdc-pf-score--high";
-        if (score >= 50) return "cbdc-pf-score cbdc-pf-score--medium";
-        return "cbdc-pf-score cbdc-pf-score--low";
-    }
+	function scoreClass(score) {
+		if (score >= 75) return "cbdc-pf-score cbdc-pf-score--high";
+		if (score >= 50) return "cbdc-pf-score cbdc-pf-score--medium";
+		return "cbdc-pf-score cbdc-pf-score--low";
+	}
 
-    function typeLabel(type) {
-        if (type === "theme") return i18n.theme || "Theme";
-        if (type === "known") return i18n.known || "Known software";
-        if (type === "plugin") return i18n.plugin || "Plugin";
-        return i18n.unknown || "Unknown";
-    }
+	function sourceLabel(source) {
+		if (source === "code")    return i18n.source_code    || "Code scan";
+		if (source === "web")     return i18n.source_web     || "WordPress.org";
+		if (source === "veloria") return i18n.source_veloria || "Remote code scan";
+		if (source === "pattern") return i18n.source_pattern || "Local database";
+		return source || "";
+	}
 
-    function escapeHtml(str) {
-        var div = document.createElement("div");
-        div.textContent = str == null ? "" : String(str);
-        return div.innerHTML;
-    }
+	function buildReportNotes(prefix, row) {
+		var template = i18n.reportNotesTemplate || 'Prefix "%1$s" matched "%2$s" with %3$s%% confidence.';
 
-    function formatTemplate(template, value) {
-        return (template || "%s").replace("%s", value);
-    }
+		return template
+			.replace("%1$s", prefix)
+			.replace("%2$s", row.name)
+			.replace("%3$s", row.score);
+	}
 
-    function fillReportForm(itemName, pluginOrThemeName, notes) {
-        var nameInput = el("cbdc_report_name");
-        var pluginSelect = el("cbdc_report_plugin");
-        var notesInput = el("cbdc_report_notes");
+	function fillReportForm(itemName, pluginOrThemeName, notes) {
+		var nameInput    = el("cbdc_report_name");
+		var pluginSelect = el("cbdc_report_plugin");
+		var notesInput   = el("cbdc_report_notes");
 
-        if (nameInput) nameInput.value = itemName || "";
-        if (pluginSelect && pluginOrThemeName) pluginSelect.value = pluginOrThemeName;
-        if (notesInput) notesInput.value = notes || "";
+		if (nameInput)    nameInput.value   = itemName           || "";
+		if (pluginSelect) pluginSelect.value = pluginOrThemeName || "";
+		if (notesInput)   notesInput.value  = notes              || "";
 
-        var form = nameInput ? nameInput.closest(".cbdc-report-form") : null;
-        if (form && form.scrollIntoView) form.scrollIntoView({ behavior: "smooth", block: "start" });
-        if (nameInput && nameInput.focus) nameInput.focus({ preventScroll: true });
-    }
+		var form = nameInput ? nameInput.closest(".cbdc-report-form") : null;
+		if (form && form.scrollIntoView) {
+			form.scrollIntoView({ behavior: "smooth", block: "start" });
+		}
+		if (nameInput && nameInput.focus) {
+			nameInput.focus({ preventScroll: true });
+		}
+	}
 
-    function makeReportButton(label, itemName, pluginOrThemeName, notes) {
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "button button-small cbdc-pf-report-btn";
-        btn.textContent = label;
-        btn.addEventListener("click", function () {
-            fillReportForm(itemName, pluginOrThemeName, notes);
-        });
-        return btn;
-    }
+	function makeReportButton(prefix, row) {
+		var label = i18n.reportMatch || "Report this match";
+		var notes = buildReportNotes(prefix, row);
 
-    var STEPS = ["pattern", "code", "web"];
+		var btn       = document.createElement("button");
+		btn.type      = "button";
+		btn.className = "button button-small cbdc-pf-report-btn";
+		btn.textContent = label;
+		btn.addEventListener("click", function () {
+			fillReportForm(prefix, row.name, notes);
+		});
+		return btn;
+	}
 
-    function showProgress() {
-        var wrap = el("cbdc-pf-progress");
-        if (wrap) wrap.style.display = "block";
-    }
+	var STAGE_ORDER = ["pattern", "code", "veloria", "web"];
 
-    function hideProgress() {
-        var wrap = el("cbdc-pf-progress");
-        if (wrap) wrap.style.display = "none";
-    }
+	function stageEl(stageKey) {
+		var wrap = el("cbdc-pf-stages");
+		if (!wrap) return null;
+		return wrap.querySelector('.cbdc-pf-stage[data-stage="' + stageKey + '"]');
+	}
 
-    function setProgressStep(stepKey, subFraction) {
-        var index = STEPS.indexOf(stepKey);
-        var fill = document.querySelector(".cbdc-pf-progress__fill");
-        var label = el("cbdc-pf-progress-label");
-        var stepSize = 100 / STEPS.length;
-        var base = index * stepSize;
-        var frac = typeof subFraction === "number" && isFinite(subFraction) ? Math.max(0, Math.min(1, subFraction)) : 1;
-        var pct = base + stepSize * frac;
+	function showStages() {
+		var wrap = el("cbdc-pf-stages");
+		if (wrap) wrap.style.display = "block";
+	}
 
-        if (fill) {
-            fill.style.width = pct + "%";
-        }
-        if (label) {
-            var text =
-                stepKey === "pattern" ? i18n.stepPattern :
-                stepKey === "code" ? i18n.stepCode :
-                i18n.stepWeb;
-            label.textContent = text || "";
-        }
-    }
+	function resetStages() {
+		STAGE_ORDER.forEach(function (key) {
+			setStage(key, "pending");
+		});
+	}
 
-    function toneForResult(data) {
-        if (!data.result) return "warning";
-        return data.strong_match ? "clean" : "info";
-    }
+	var STAGE_ICONS = {
+		pending: "dashicons-marker",
+		running: "dashicons-update",
+		ok:      "dashicons-yes-alt",
+		error:   "dashicons-warning",
+		skipped: "dashicons-minus",
+	};
 
-    function renderResult(data) {
-        var container = el("cbdc-pf-results");
-        if (!container) return;
+	function setStage(stageKey, status, detailText) {
+		var li = stageEl(stageKey);
+		if (!li) return;
 
-        container.innerHTML = "";
+		li.className = "cbdc-pf-stage is-" + status;
 
-        var row = data.result;
-        var tone = toneForResult(data);
+		var icon = li.querySelector(".cbdc-pf-stage__icon");
+		if (icon) {
+			icon.className = "cbdc-pf-stage__icon dashicons " + (STAGE_ICONS[status] || "dashicons-marker");
+		}
 
-        var insight = document.createElement("div");
-        insight.className = "cbdc-ai-insight cbdc-ai-insight--" + tone;
+		var detail = li.querySelector(".cbdc-pf-stage__detail");
+		if (detail) {
+			if (typeof detailText === "string") {
+				detail.textContent = detailText;
+			} else {
+				var fallback =
+					status === "pending" ? (i18n.stagePending || "") :
+					status === "running" ? (i18n.stageRunning || "") :
+					status === "skipped" ? (i18n.stageSkipped || "") :
+					status === "error"   ? (i18n.stageErrorGeneric || "") :
+					"";
+				detail.textContent = fallback;
+			}
+		}
+	}
 
-        var icon = document.createElement("span");
-        icon.className = "cbdc-ai-insight__icon dashicons dashicons-format-status";
-        icon.setAttribute("aria-hidden", "true");
-        insight.appendChild(icon);
+	function countLabel(count) {
+		if (!count) return i18n.stageNoneFound || "No matches found";
+		var template = i18n.stageFoundCount || "%d match(es) found";
+		return template.replace("%d", String(count));
+	}
 
-        var body = document.createElement("div");
-        body.className = "cbdc-ai-insight__body";
+	function copyRow(row) {
+		var copy = {};
+		for (var k in row) {
+			if (Object.prototype.hasOwnProperty.call(row, k)) copy[k] = row[k];
+		}
+		return copy;
+	}
 
-        var text = document.createElement("p");
-        text.className = "cbdc-ai-insight__text";
+	var CORROBORATION_BONUS = 6;
+	var CORROBORATION_CAP   = 99;
 
-        if (!row) {
-            text.textContent = i18n.noResults || "No matching plugin or theme found, even after checking the source code and the WordPress.org repository.";
-            body.appendChild(text);
-        } else {
-            var introTemplate = i18n.narrativeIntro || 'Here is what I found for the prefix "%s":';
-            var intro = introTemplate.replace("%s", "<strong>" + escapeHtml(data.prefix) + "</strong>");
+	function mergeResults(rows) {
+		var byKey = {};
 
-            var lead = i18n.narrativeMatch || "The most accurate match is the";
+		rows.forEach(function (row) {
+			if (!row || !row.name) return;
 
-            var installedText = row.installed
-                ? i18n.narrativeInstalled || "which is currently installed on this site"
-                : i18n.narrativeNotInstalled || "which does not appear to be installed here";
+			var slug = (row.slug || "").trim().toLowerCase();
+			var key  = slug ? "slug:" + slug : "name:" + row.name.toLowerCase();
 
-            var scoreLabel = (i18n.narrativeWithScore || "with a match confidence of") +
-                ' <span class="' + scoreClass(row.score) + '">' + row.score + "%</span>";
+			var entry = byKey[key];
 
-            var installedBadgeClass = row.installed ? "cbdc-pf-installed-badge--yes" : "cbdc-pf-installed-badge--no";
-            var installedBadgeText = row.installed ? (i18n.installed || "Installed") : (i18n.notInstalled || "Not installed");
+			if (!entry) {
+				byKey[key] = { row: row, sources: [row.source], installed: !!row.installed };
+				return;
+			}
 
-            var sentence =
-                intro + " " + lead +
-                ' <span class="cbdc-pf-type-badge cbdc-pf-type-' + escapeHtml(row.type) + '">' +
-                escapeHtml(typeLabel(row.type)) +
-                "</span> <strong>" + escapeHtml(row.name) + "</strong>, " +
-                installedText + ", " + scoreLabel +
-                ' <span class="cbdc-pf-installed-badge ' + installedBadgeClass + '">' + escapeHtml(installedBadgeText) + "</span>.";
+			if (entry.sources.indexOf(row.source) === -1) {
+				entry.sources.push(row.source);
+			}
 
-            text.innerHTML = sentence;
-            body.appendChild(text);
+			if (row.installed) {
+				entry.installed = true;
+			}
 
-            if (el("cbdc_report_name")) {
-                var actionsRow = document.createElement("div");
-                actionsRow.className = "cbdc-pf-narrative__actions";
+			if (row.score > entry.row.score) {
+				entry.row = row;
+			}
+		});
 
-                var notes = typeLabel(row.type) + ": " + row.name + " — " + row.score + "%";
-                var label = formatTemplate(i18n.reportMatchFor, row.name) || i18n.reportMatch || "Report this match";
-                actionsRow.appendChild(makeReportButton(label, data.prefix, row.name, notes));
+		return Object.keys(byKey).map(function (key) {
+			var entry         = byKey[key];
+			var merged        = copyRow(entry.row);
+			var extraSources  = entry.sources.length - 1;
 
-                body.appendChild(actionsRow);
-            }
-        }
+			merged.installed = entry.installed;
+			merged.sources   = entry.sources;
 
-        insight.appendChild(body);
-        container.appendChild(insight);
+			if (extraSources > 0) {
+				merged.score = Math.min(
+					CORROBORATION_CAP,
+					Math.round((merged.score + extraSources * CORROBORATION_BONUS) * 10) / 10
+				);
+			}
 
-        if (data.partial_scan) {
-            var partialNotice = document.createElement("div");
-            partialNotice.className = "cbdc-ai-insight cbdc-ai-insight--warning cbdc-pf-partial-notice";
+			return merged;
+		});
+	}
 
-            var partialIcon = document.createElement("span");
-            partialIcon.className = "cbdc-ai-insight__icon dashicons dashicons-warning";
-            partialIcon.setAttribute("aria-hidden", "true");
-            partialNotice.appendChild(partialIcon);
+	function renderTable(prefix, allResults, partialScan) {
+		var container = el("cbdc-pf-results");
+		if (!container) return;
 
-            var partialText = document.createElement("p");
-            partialText.className = "cbdc-ai-insight__text";
-            partialText.textContent =
-                i18n.partialScan ||
-                "The code scan ran out of time before checking every installed plugin and theme, so a more accurate match may still exist.";
-            partialNotice.appendChild(partialText);
+		container.innerHTML = "";
 
-            container.appendChild(partialNotice);
-        }
-    }
+		if (!allResults || !allResults.length) {
+			var p = document.createElement("p");
+			p.className   = "cbdc-pf-error";
+			p.textContent = i18n.noResults || "No matching plugin or theme found.";
+			container.appendChild(p);
+			return;
+		}
 
-    function showError(containerId, message) {
-        var container = el(containerId);
-        if (!container) return;
-        var p = document.createElement("p");
-        p.className = "cbdc-pf-error";
-        p.textContent = message || i18n.genericError || "Something went wrong. Please try again.";
-        container.innerHTML = "";
-        container.appendChild(p);
-    }
+		allResults.sort(function (a, b) { return b.score - a.score; });
 
-    function getPrefix() {
-        var input = el("cbdc-pf-prefix-input");
-        return input ? input.value.trim() : "";
-    }
+		var heading = document.createElement("h3");
+		heading.className   = "cbdc-pf-results-heading";
+		heading.textContent = i18n.resultsHeading || "Top matches";
+		container.appendChild(heading);
 
-    function postAjax(action, prefix, extra) {
-        var body = new URLSearchParams();
-        body.append("action", action);
-        body.append("nonce", cfg.nonce);
-        body.append("prefix", prefix);
+		var table = document.createElement("table");
+		table.className = "widefat striped cbdc-pf-table";
 
-        if (extra) {
-            Object.keys(extra).forEach(function (key) {
-                body.append(key, extra[key]);
-            });
-        }
+		var thead = document.createElement("thead");
+		var headerRow = document.createElement("tr");
+		[
+			i18n.colName      || "Name",
+			i18n.colScore     || "Score",
+			i18n.colSource    || "Source",
+			i18n.colInstalled || "Installed",
+			i18n.colActions   || "Actions",
+		].forEach(function (text) {
+			var th = document.createElement("th");
+			th.textContent = text;
+			headerRow.appendChild(th);
+		});
+		thead.appendChild(headerRow);
+		table.appendChild(thead);
 
-        return fetch(cfg.ajaxUrl, {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: body.toString(),
-        }).then(function (r) {
-            return r.json();
-        });
-    }
+		var tbody = document.createElement("tbody");
 
-    function runDeepScan(prefix, offset, chunkCount) {
-        offset = offset || 0;
-        chunkCount = chunkCount || 0;
+		allResults.forEach(function (row) {
+			var tr = document.createElement("tr");
 
-        if (chunkCount >= MAX_CHUNKS) {
-            return Promise.reject(new Error("cbdc_pf_too_many_chunks"));
-        }
+			var tdName = document.createElement("td");
+			tdName.textContent = row.name || "";
+			tr.appendChild(tdName);
 
-        return postAjax("cbdc_pf_deep_scan", prefix, { offset: offset }).then(function (json) {
-            if (!json || !json.success) {
-                var message = json && json.data ? json.data.message : null;
-                var err = new Error(message || "cbdc_pf_deep_scan_failed");
-                err.userMessage = message;
-                throw err;
-            }
+			var tdScore = document.createElement("td");
+			var scoreBadge = document.createElement("span");
+			scoreBadge.className   = scoreClass(row.score);
+			scoreBadge.textContent = row.score + "%";
+			tdScore.appendChild(scoreBadge);
+			tr.appendChild(tdScore);
 
-            var data = json.data;
+			var tdSource = document.createElement("td");
+			tdSource.textContent = (row.sources && row.sources.length > 1)
+				? row.sources.map(sourceLabel).join(" + ")
+				: sourceLabel(row.source);
+			tr.appendChild(tdSource);
 
-            if (data.finished) {
-                return data;
-            }
+			var tdInstalled = document.createElement("td");
+			var installedBadge = document.createElement("span");
+			installedBadge.className   = "cbdc-pf-installed-badge " + (row.installed ? "cbdc-pf-installed-badge--yes" : "cbdc-pf-installed-badge--no");
+			installedBadge.textContent = row.installed ? (i18n.installed || "Yes") : (i18n.notInstalled || "No");
+			tdInstalled.appendChild(installedBadge);
+			tr.appendChild(tdInstalled);
 
-            var fraction = data.total ? data.next_offset / data.total : 0;
-            setProgressStep("code", fraction);
+			var tdActions = document.createElement("td");
+			if (el("cbdc_report_name")) {
+				tdActions.appendChild(makeReportButton(prefix, row));
+			}
+			tr.appendChild(tdActions);
 
-            return runDeepScan(prefix, data.next_offset, chunkCount + 1);
-        });
-    }
+			tbody.appendChild(tr);
+		});
 
-    function doScan() {
-        var prefix = getPrefix();
+		table.appendChild(tbody);
+		container.appendChild(table);
 
-        if (!prefix) {
-            showError("cbdc-pf-results", i18n.enterPrefix);
-            return;
-        }
+		if (partialScan) {
+			var notice     = document.createElement("div");
+			notice.className = "cbdc-ai-insight cbdc-ai-insight--warning cbdc-pf-partial-notice";
 
-        var resultsEl = el("cbdc-pf-results");
-        if (resultsEl) resultsEl.innerHTML = "";
+			var noticeIcon = document.createElement("span");
+			noticeIcon.className = "cbdc-ai-insight__icon dashicons dashicons-warning";
+			noticeIcon.setAttribute("aria-hidden", "true");
+			notice.appendChild(noticeIcon);
 
-        showProgress();
-        setProgressStep("pattern");
+			var noticeText = document.createElement("p");
+			noticeText.className   = "cbdc-ai-insight__text";
+			noticeText.textContent = i18n.partialScan || "The code scan ran out of time before checking every installed plugin and theme.";
+			notice.appendChild(noticeText);
 
-        postAjax("cbdc_pf_scan", prefix)
-            .then(function (json) {
-                if (!json || !json.success) {
-                    hideProgress();
-                    showError("cbdc-pf-results", json && json.data ? json.data.message : null);
-                    return;
-                }
+			container.appendChild(notice);
+		}
+	}
 
-                if (json.data.strong_match) {
-                    hideProgress();
-                    renderResult(json.data);
-                    return;
-                }
+	function showError(message) {
+		var container = el("cbdc-pf-results");
+		if (!container) return;
+		container.innerHTML = "";
+		var p = document.createElement("p");
+		p.className   = "cbdc-pf-error";
+		p.textContent = message || i18n.genericError || "Something went wrong. Please try again.";
+		container.appendChild(p);
+	}
 
-                setProgressStep("code", 0);
-                return runDeepScan(prefix, 0, 0).then(function (data) {
-                    hideProgress();
-                    renderResult(data);
-                });
-            })
-            .catch(function (err) {
-                hideProgress();
-                showError("cbdc-pf-results", (err && err.userMessage) || i18n.genericError);
-            });
-    }
+	function getPrefix() {
+		var input = el("cbdc-pf-prefix-input");
+		return input ? input.value.trim() : "";
+	}
 
-    document.addEventListener("DOMContentLoaded", function () {
-        var scanBtn = el("cbdc-pf-scan-btn");
-        var input = el("cbdc-pf-prefix-input");
+	function postAjax(action, prefix, extra) {
+		var body = new URLSearchParams();
+		body.append("action", action);
+		body.append("nonce",  cfg.nonce);
+		body.append("prefix", prefix);
 
-        if (scanBtn) scanBtn.addEventListener("click", doScan);
+		if (extra) {
+			Object.keys(extra).forEach(function (key) {
+				body.append(key, extra[key]);
+			});
+		}
 
-        if (input) {
-            input.addEventListener("keydown", function (e) {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    doScan();
-                }
-            });
-        }
-    });
+		return fetch(cfg.ajaxUrl, {
+			method:      "POST",
+			credentials: "same-origin",
+			headers:     { "Content-Type": "application/x-www-form-urlencoded" },
+			body:        body.toString(),
+		}).then(function (r) { return r.json(); });
+	}
+
+	function runCodeScan(prefix, offset, chunkCount, accumulated) {
+		offset     = offset     || 0;
+		chunkCount = chunkCount || 0;
+		accumulated = accumulated || [];
+
+		if (chunkCount >= MAX_CHUNKS) {
+			return Promise.resolve({ matches: accumulated, partial: true });
+		}
+
+		return postAjax("cbdc_pf_deep_scan", prefix, { offset: offset }).then(function (json) {
+			if (!json || !json.success) {
+				var msg = json && json.data ? json.data.message : null;
+				var err = new Error(msg || "cbdc_pf_deep_scan_failed");
+				err.userMessage = msg;
+				err.partialAccumulated = accumulated;
+				throw err;
+			}
+
+			var data = json.data;
+			var merged = accumulated.concat(data.matches || []);
+
+			if (data.finished) {
+				return { matches: merged, partial: false };
+			}
+
+			var fraction = data.total ? data.next_offset / data.total : 0;
+			setStage("code", "running", Math.round(fraction * 100) + "%");
+
+			return runCodeScan(prefix, data.next_offset, chunkCount + 1, merged);
+		});
+	}
+
+	function runVeloriaScan(prefix) {
+		return postAjax("cbdc_pf_veloria_scan", prefix)
+			.catch(function () {
+				return null;
+			})
+			.then(function (json) {
+				var matches      = [];
+				var errorMessage = null;
+
+				if (json && json.success) {
+					matches      = json.data.matches || [];
+					errorMessage = json.data.error || null;
+				} else {
+					errorMessage = (json && json.data && json.data.message) || i18n.stageErrorGeneric || null;
+				}
+
+				if (errorMessage) {
+					setStage("veloria", "error", errorMessage);
+				} else {
+					setStage("veloria", "ok", countLabel(matches.length));
+				}
+
+				return matches;
+			});
+	}
+
+	function doScan() {
+		var prefix = getPrefix();
+
+		if (!prefix) {
+			showError(i18n.enterPrefix);
+			return;
+		}
+
+		el("cbdc-pf-results").innerHTML = "";
+		showStages();
+		resetStages();
+		setStage("pattern", "running");
+
+		postAjax("cbdc_pf_scan", prefix)
+			.then(function (json) {
+				if (!json || !json.success) {
+					setStage("pattern", "error");
+					setStage("veloria", "skipped");
+					setStage("code", "skipped");
+					setStage("web", "skipped");
+					showError(json && json.data ? json.data.message : null);
+					return;
+				}
+
+				var patternResults = json.data.all_results || [];
+				setStage("pattern", "ok", countLabel(patternResults.length));
+
+				if (json.data.strong_match) {
+					setStage("veloria", "skipped");
+					setStage("code", "skipped");
+					setStage("web", "skipped");
+					renderTable(prefix, mergeResults(patternResults), false);
+					return;
+				}
+
+				setStage("code", "running", "0%");
+
+				return runCodeScan(prefix, 0, 0, []).then(function (codeOutcome) {
+					var codeMatches = codeOutcome.matches || [];
+
+					if (codeOutcome.partial) {
+						setStage("code", "ok", (i18n.stagePartial || "") + " — " + countLabel(codeMatches.length));
+					} else {
+						setStage("code", "ok", countLabel(codeMatches.length));
+					}
+
+					setStage("veloria", "running");
+
+					return runVeloriaScan(prefix).then(function (veloriaMatches) {
+						setStage("web", "running");
+
+						return postAjax("cbdc_pf_web_scan", prefix).then(function (webJson) {
+							var webMatches = [];
+							var webErrorMessage = null;
+
+							if (webJson && webJson.success) {
+								webMatches = webJson.data.matches || [];
+								webErrorMessage = webJson.data.error || null;
+							} else {
+								webErrorMessage = webJson && webJson.data ? webJson.data.message : (i18n.stageErrorGeneric || null);
+							}
+
+							if (webErrorMessage) {
+								setStage("web", "error", webErrorMessage);
+							} else {
+								setStage("web", "ok", countLabel(webMatches.length));
+							}
+
+							var combined = mergeResults(patternResults.concat(codeMatches, veloriaMatches, webMatches));
+							renderTable(prefix, combined, !!codeOutcome.partial);
+						});
+					});
+				}).catch(function (err) {
+					var codeMatches = (err && err.partialAccumulated) || [];
+					setStage("code", "error", (err && err.userMessage) || i18n.stageErrorGeneric);
+					setStage("veloria", "skipped");
+					setStage("web", "skipped");
+
+					var combined = mergeResults(patternResults.concat(codeMatches));
+					renderTable(prefix, combined, true);
+				});
+			})
+			.catch(function () {
+				setStage("pattern", "error");
+				setStage("veloria", "skipped");
+				setStage("code", "skipped");
+				setStage("web", "skipped");
+				showError(i18n.genericError);
+			});
+	}
+
+	document.addEventListener("DOMContentLoaded", function () {
+		var scanBtn = el("cbdc-pf-scan-btn");
+		var input   = el("cbdc-pf-prefix-input");
+
+		if (scanBtn) scanBtn.addEventListener("click", doScan);
+
+		if (input) {
+			input.addEventListener("keydown", function (e) {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					doScan();
+				}
+			});
+		}
+	});
 })();

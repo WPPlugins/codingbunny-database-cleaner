@@ -1,13 +1,15 @@
 <?php
-if (!defined('ABSPATH')) {
+if ( ! defined( 'ABSPATH' ) ) {
 	exit();
 }
 
 trait CBDC_Admin_PrefixFinder {
 
 	public function register_prefix_finder_hooks(): void {
-		add_action('wp_ajax_cbdc_pf_scan', [$this, 'ajax_pf_scan']);
-		add_action('wp_ajax_cbdc_pf_deep_scan', [$this, 'ajax_pf_deep_scan']);
+		add_action( 'wp_ajax_cbdc_pf_scan',         [ $this, 'ajax_pf_scan' ] );
+		add_action( 'wp_ajax_cbdc_pf_veloria_scan', [ $this, 'ajax_pf_veloria_scan' ] );
+		add_action( 'wp_ajax_cbdc_pf_deep_scan',    [ $this, 'ajax_pf_deep_scan' ] );
+		add_action( 'wp_ajax_cbdc_pf_web_scan',     [ $this, 'ajax_pf_web_scan' ] );
 	}
 
 	private function pf_collect_targets(): array {
@@ -15,18 +17,18 @@ trait CBDC_Admin_PrefixFinder {
 
 		cbdc_load_get_plugins();
 
-		if (function_exists('get_plugins')) {
-			foreach (get_plugins() as $path => $data) {
-				$slug     = cbdc_normalize_path_slug($path);
-				$dir_part = dirname($path);
+		if ( function_exists( 'get_plugins' ) ) {
+			foreach ( get_plugins() as $path => $data ) {
+				$slug     = cbdc_normalize_path_slug( $path );
+				$dir_part = dirname( $path );
 				$target   = [
 					'type'        => 'plugin',
-					'name'        => isset($data['Name']) ? html_entity_decode((string) $data['Name'], ENT_QUOTES, 'UTF-8') : $slug,
+					'name'        => isset( $data['Name'] ) ? html_entity_decode( (string) $data['Name'], ENT_QUOTES, 'UTF-8' ) : $slug,
 					'slug'        => $slug,
-					'text_domain' => isset($data['TextDomain']) ? (string) $data['TextDomain'] : '',
+					'text_domain' => isset( $data['TextDomain'] ) ? (string) $data['TextDomain'] : '',
 				];
 
-				if ('.' === $dir_part) {
+				if ( '.' === $dir_part ) {
 					$target['file'] = WP_PLUGIN_DIR . '/' . $path;
 				} else {
 					$target['dir'] = WP_PLUGIN_DIR . '/' . $dir_part;
@@ -36,26 +38,26 @@ trait CBDC_Admin_PrefixFinder {
 			}
 		}
 
-		if (function_exists('get_mu_plugins')) {
-			foreach (get_mu_plugins() as $file => $data) {
-				$slug      = sanitize_title(str_replace('.php', '', basename((string) $file)));
+		if ( function_exists( 'get_mu_plugins' ) ) {
+			foreach ( get_mu_plugins() as $file => $data ) {
+				$slug      = sanitize_title( str_replace( '.php', '', basename( (string) $file ) ) );
 				$targets[] = [
 					'type'        => 'plugin',
-					'name'        => isset($data['Name']) && '' !== $data['Name'] ? html_entity_decode((string) $data['Name'], ENT_QUOTES, 'UTF-8') : $slug,
+					'name'        => isset( $data['Name'] ) && '' !== $data['Name'] ? html_entity_decode( (string) $data['Name'], ENT_QUOTES, 'UTF-8' ) : $slug,
 					'slug'        => $slug,
-					'text_domain' => isset($data['TextDomain']) ? (string) $data['TextDomain'] : '',
-					'file'        => defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR . '/' . ltrim((string) $file, '/') : '',
+					'text_domain' => isset( $data['TextDomain'] ) ? (string) $data['TextDomain'] : '',
+					'file'        => defined( 'WPMU_PLUGIN_DIR' ) ? WPMU_PLUGIN_DIR . '/' . ltrim( (string) $file, '/' ) : '',
 				];
 			}
 		}
 
-		if (function_exists('wp_get_themes')) {
-			foreach (wp_get_themes() as $stylesheet => $theme) {
+		if ( function_exists( 'wp_get_themes' ) ) {
+			foreach ( wp_get_themes() as $stylesheet => $theme ) {
 				$targets[] = [
 					'type'        => 'theme',
-					'name'        => html_entity_decode((string) $theme->get('Name'), ENT_QUOTES, 'UTF-8'),
+					'name'        => html_entity_decode( (string) $theme->get( 'Name' ), ENT_QUOTES, 'UTF-8' ),
 					'slug'        => (string) $stylesheet,
-					'text_domain' => (string) $theme->get('TextDomain'),
+					'text_domain' => (string) $theme->get( 'TextDomain' ),
 					'dir'         => (string) $theme->get_stylesheet_directory(),
 				];
 			}
@@ -64,132 +66,159 @@ trait CBDC_Admin_PrefixFinder {
 		$seen   = [];
 		$unique = [];
 
-		foreach ($targets as $target) {
-			$key = $target['type'] . '|' . mb_strtolower($target['slug'], 'UTF-8');
-			if (isset($seen[$key])) {
+		foreach ( $targets as $target ) {
+			$key = $target['type'] . '|' . mb_strtolower( $target['slug'], 'UTF-8' );
+			if ( isset( $seen[ $key ] ) ) {
 				continue;
 			}
 
-			$seen[$key] = true;
-			$unique[]   = $target;
+			$seen[ $key ] = true;
+			$unique[]     = $target;
 		}
 
 		return $unique;
 	}
 
-	private function pf_tokenize(string $str): array {
-		$str   = mb_strtolower($str, 'UTF-8');
-		$str   = (string) preg_replace('/[^a-z0-9]+/u', ' ', $str);
+	private function pf_tokenize( string $str ): array {
+		$str   = mb_strtolower( $str, 'UTF-8' );
+		$str   = (string) preg_replace( '/[^a-z0-9]+/u', ' ', $str );
 		$parts = array_filter(
-			explode(' ', trim($str)),
-			static function ($token) {
-				return mb_strlen($token, 'UTF-8') >= 2;
+			explode( ' ', trim( $str ) ),
+			static function ( $token ) {
+				return mb_strlen( $token, 'UTF-8' ) >= 2;
 			}
 		);
 
-		return array_values(array_unique($parts));
+		return array_values( array_unique( $parts ) );
 	}
 
-	private function pf_similarity_score(string $prefix, string $slug, string $name, string $text_domain = ''): float {
-		$prefix_bare = rtrim(mb_strtolower(trim($prefix), 'UTF-8'), '_-');
+	private function pf_similarity_score( string $prefix, string $slug, string $name, string $text_domain = '' ): float {
+		$prefix_bare = rtrim( mb_strtolower( trim( $prefix ), 'UTF-8' ), '_-' );
 
-		if (mb_strlen($prefix_bare, 'UTF-8') < 2) {
+		if ( mb_strlen( $prefix_bare, 'UTF-8' ) < 2 ) {
 			return 0.0;
 		}
 
-		$slug_lc         = mb_strtolower(trim($slug), 'UTF-8');
-		$name_slug_lc    = sanitize_title($name);
-		$text_domain_lc  = mb_strtolower(trim($text_domain), 'UTF-8');
+		$slug_lc        = mb_strtolower( trim( $slug ), 'UTF-8' );
+		$name_slug_lc   = sanitize_title( $name );
+		$text_domain_lc = mb_strtolower( trim( $text_domain ), 'UTF-8' );
 
-		$slug_collapsed        = str_replace(['-', '_'], '', $slug_lc);
-		$name_slug_collapsed   = str_replace(['-', '_'], '', $name_slug_lc);
-		$text_domain_collapsed = str_replace(['-', '_'], '', $text_domain_lc);
-		$prefix_collapsed      = str_replace(['-', '_'], '', $prefix_bare);
+		$slug_collapsed        = str_replace( [ '-', '_' ], '', $slug_lc );
+		$name_slug_collapsed   = str_replace( [ '-', '_' ], '', $name_slug_lc );
+		$text_domain_collapsed = str_replace( [ '-', '_' ], '', $text_domain_lc );
+		$prefix_collapsed      = str_replace( [ '-', '_' ], '', $prefix_bare );
 
-		$targets = array_values(array_unique(array_filter([
+		$targets = array_values( array_unique( array_filter( [
 			$slug_lc,
 			$name_slug_lc,
 			$text_domain_lc,
 			$slug_collapsed,
 			$name_slug_collapsed,
 			$text_domain_collapsed,
-		])));
+		] ) ) );
 
-		if (empty($targets)) {
+		if ( empty( $targets ) ) {
 			return 0.0;
 		}
 
-		$prefix_tokens = $this->pf_tokenize($prefix_bare);
+		$prefix_tokens = $this->pf_tokenize( $prefix_bare );
 		$best          = 0.0;
-		$name_tokens   = $this->pf_tokenize($name);
+		$name_tokens   = $this->pf_tokenize( $name );
 
-		if (count($name_tokens) >= 2) {
+		if ( count( $name_tokens ) >= 2 ) {
 			$initials = '';
-			foreach ($name_tokens as $token) {
-				$initials .= mb_substr($token, 0, 1, 'UTF-8');
+			foreach ( $name_tokens as $token ) {
+				$initials .= mb_substr( $token, 0, 1, 'UTF-8' );
 			}
 
-			if ($initials === $prefix_bare || $initials === $prefix_collapsed) {
-				$best = max($best, 90.0);
-			} elseif ('' !== $initials && 0 === mb_strpos($initials, $prefix_bare, 0, 'UTF-8') && mb_strlen($prefix_bare, 'UTF-8') >= 2) {
-				$ratio = mb_strlen($prefix_bare, 'UTF-8') / mb_strlen($initials, 'UTF-8');
-				$best  = max($best, 60.0 + (25.0 * $ratio));
+			if ( $initials === $prefix_bare || $initials === $prefix_collapsed ) {
+				$best = max( $best, 90.0 );
+			} elseif ( '' !== $initials && 0 === mb_strpos( $initials, $prefix_bare, 0, 'UTF-8' ) && mb_strlen( $prefix_bare, 'UTF-8' ) >= 2 ) {
+				$ratio = mb_strlen( $prefix_bare, 'UTF-8' ) / mb_strlen( $initials, 'UTF-8' );
+				$best  = max( $best, 60.0 + ( 25.0 * $ratio ) );
 			}
 		}
 
-		if ($prefix_collapsed === $name_slug_collapsed || $prefix_collapsed === $slug_collapsed || $prefix_collapsed === $text_domain_collapsed) {
-			$best = max($best, 95.0);
+		if ( $prefix_collapsed === $name_slug_collapsed || $prefix_collapsed === $slug_collapsed || $prefix_collapsed === $text_domain_collapsed ) {
+			$best = max( $best, 95.0 );
 		}
 
-		foreach ($targets as $target) {
-			$target_collapsed = str_replace(['-', '_'], '', $target);
+		foreach ( $targets as $target ) {
+			$target_collapsed = str_replace( [ '-', '_' ], '', $target );
 
-			if ($prefix_bare === $target || $prefix_collapsed === $target_collapsed) {
-				$best = max($best, 100.0);
+			if ( $prefix_bare === $target || $prefix_collapsed === $target_collapsed ) {
+				$best = max( $best, 100.0 );
 				continue;
 			}
 
-			$len_prefix = mb_strlen($prefix_bare, 'UTF-8');
-			$len_target = mb_strlen($target, 'UTF-8');
-			$shorter    = min($len_prefix, $len_target);
-			$longer     = max($len_prefix, $len_target);
+			$len_prefix = mb_strlen( $prefix_bare, 'UTF-8' );
+			$len_target = mb_strlen( $target, 'UTF-8' );
+			$shorter    = min( $len_prefix, $len_target );
+			$longer     = max( $len_prefix, $len_target );
 
-			if (0 === mb_strpos($target, $prefix_bare, 0, 'UTF-8') || 0 === mb_strpos($prefix_bare, $target, 0, 'UTF-8')) {
+			if ( 0 === mb_strpos( $target, $prefix_bare, 0, 'UTF-8' ) || 0 === mb_strpos( $prefix_bare, $target, 0, 'UTF-8' ) ) {
 				$ratio = $longer > 0 ? $shorter / $longer : 0;
-				if ($ratio >= 0.4) {
-					$best = max($best, 65.0 + (30.0 * $ratio));
+				if ( $ratio >= 0.4 ) {
+					$best = max( $best, 65.0 + ( 30.0 * $ratio ) );
 				}
 			}
 
-			$target_tokens = $this->pf_tokenize($target);
-			if (!empty($prefix_tokens) && !empty($target_tokens)) {
-				$intersection = array_intersect($prefix_tokens, $target_tokens);
-				$union        = array_unique(array_merge($prefix_tokens, $target_tokens));
-				if (!empty($union) && !empty($intersection)) {
-					$jaccard = count($intersection) / count($union);
-					$best    = max($best, 15.0 + (75.0 * $jaccard));
+			$target_tokens = $this->pf_tokenize( $target );
+			if ( ! empty( $prefix_tokens ) && ! empty( $target_tokens ) ) {
+				$intersection = array_intersect( $prefix_tokens, $target_tokens );
+				$union        = array_unique( array_merge( $prefix_tokens, $target_tokens ) );
+				if ( ! empty( $union ) && ! empty( $intersection ) ) {
+					$jaccard = count( $intersection ) / count( $union );
+					$best    = max( $best, 15.0 + ( 75.0 * $jaccard ) );
 				}
 			}
 
-			if ($longer > 0 && abs($len_prefix - $len_target) <= max(3, (int) round($longer * 0.5))) {
-				$distance   = levenshtein(substr($prefix_bare, 0, 255), substr($target, 0, 255));
-				$similarity = (1 - ($distance / $longer)) * 100;
-				if ($similarity > 0) {
-					$best = max($best, $similarity * 0.75);
+			if ( $longer > 0 && abs( $len_prefix - $len_target ) <= max( 3, (int) round( $longer * 0.5 ) ) ) {
+				$distance   = levenshtein( substr( $prefix_bare, 0, 255 ), substr( $target, 0, 255 ) );
+				$similarity = ( 1 - ( $distance / $longer ) ) * 100;
+				if ( $similarity > 0 ) {
+					$best = max( $best, $similarity * 0.75 );
 				}
 			}
 		}
 
-		return round(min(100.0, $best), 1);
+		return round( min( 100.0, $best ), 1 );
 	}
 
-	private function pf_curated_matches(string $prefix): array {
-		if (!function_exists('cbdc_get_recognition_patterns') || !function_exists('cbdc_pattern_match_score')) {
+	private function pf_flatten_labels( mixed $label ): array {
+		if ( is_scalar( $label ) ) {
+			$value = trim( (string) $label );
+			return '' !== $value ? [ $value ] : [];
+		}
+
+		if ( ! is_array( $label ) ) {
 			return [];
 		}
 
-		$prefix_bare = rtrim(mb_strtolower(trim($prefix), 'UTF-8'), '_-');
-		if ('' === $prefix_bare) {
+		$flat = [];
+
+		array_walk_recursive(
+			$label,
+			static function ( $item ) use ( &$flat ): void {
+				if ( is_scalar( $item ) ) {
+					$value = trim( (string) $item );
+					if ( '' !== $value ) {
+						$flat[] = $value;
+					}
+				}
+			}
+		);
+
+		return array_values( array_unique( $flat ) );
+	}
+
+	private function pf_curated_matches( string $prefix ): array {
+		if ( ! function_exists( 'cbdc_get_recognition_patterns' ) || ! function_exists( 'cbdc_pattern_match_score' ) ) {
+			return [];
+		}
+
+		$prefix_bare = rtrim( mb_strtolower( trim( $prefix ), 'UTF-8' ), '_-' );
+		if ( '' === $prefix_bare ) {
 			return [];
 		}
 
@@ -197,129 +226,150 @@ trait CBDC_Admin_PrefixFinder {
 		$patterns       = cbdc_get_recognition_patterns();
 		$matches        = [];
 
-		foreach ($patterns as $pattern => $label) {
-			$res_with_us = cbdc_pattern_match_score((string) $pattern, $needle_with_us, $needle_with_us);
-			$res_bare    = cbdc_pattern_match_score((string) $pattern, $prefix_bare, $prefix_bare);
+		foreach ( $patterns as $pattern => $label ) {
+			$res_with_us = cbdc_pattern_match_score( (string) $pattern, $needle_with_us, $needle_with_us );
+			$res_bare    = cbdc_pattern_match_score( (string) $pattern, $prefix_bare, $prefix_bare );
 
 			$result = null;
-			foreach ([$res_with_us, $res_bare] as $candidate) {
-				if (null === $candidate) {
+			foreach ( [ $res_with_us, $res_bare ] as $candidate ) {
+				if ( null === $candidate ) {
 					continue;
 				}
 
-				if (null === $result || $candidate['score'] > $result['score'] || ($candidate['score'] === $result['score'] && $candidate['len'] > $result['len'])) {
+				if ( null === $result || $candidate['score'] > $result['score'] || ( $candidate['score'] === $result['score'] && $candidate['len'] > $result['len'] ) ) {
 					$result = $candidate;
 				}
 			}
 
-			if (null === $result) {
+			if ( null === $result ) {
 				$pattern_str = (string) $pattern;
 				$is_plain    = '' !== $pattern_str
-					&& !in_array($pattern_str[0], ['=', '^'], true)
-					&& '$' !== substr($pattern_str, -1)
-					&& false === strpos($pattern_str, '*');
+					&& ! in_array( $pattern_str[0], [ '=', '^' ], true )
+					&& '$' !== substr( $pattern_str, -1 )
+					&& false === strpos( $pattern_str, '*' );
 
-				if ($is_plain) {
-					$pattern_lc = mb_strtolower($pattern_str, 'UTF-8');
-					if ($pattern_lc !== $needle_with_us && 0 === mb_strpos($pattern_lc, $needle_with_us, 0, 'UTF-8')) {
-						$result = ['score' => 0, 'len' => mb_strlen($prefix_bare, 'UTF-8')];
+				if ( $is_plain ) {
+					$pattern_lc = mb_strtolower( $pattern_str, 'UTF-8' );
+					if ( $pattern_lc !== $needle_with_us && 0 === mb_strpos( $pattern_lc, $needle_with_us, 0, 'UTF-8' ) ) {
+						$result = [ 'score' => 0, 'len' => mb_strlen( $prefix_bare, 'UTF-8' ) ];
 					}
 				}
 
-				if (null === $result) {
+				if ( null === $result ) {
 					continue;
 				}
 			}
 
-			$base_by_tier = [4 => 97.0, 3 => 88.0, 2 => 80.0, 1 => 62.0, 0 => 45.0];
-			$score        = $base_by_tier[$result['score']] ?? 55.0;
-			$prefix_len   = mb_strlen($prefix_bare, 'UTF-8');
-			$len_ratio    = $prefix_len > 0 ? min(1, $result['len'] / ($prefix_len + 1)) : 0;
-			$score        = min(100.0, $score + ($len_ratio * 3));
+			$tier = (int) $result['score'];
 
-			$labels = is_array($label) ? $label : [$label];
-			foreach ($labels as $name_label) {
-				$name = function_exists('cbdc_normalize_origin_label') ? cbdc_normalize_origin_label($name_label) : trim((string) $name_label);
-				if ('' === $name) {
-					continue;
+			$base_by_tier = [ 4 => 90.0, 3 => 78.0, 2 => 66.0, 1 => 50.0, 0 => 34.0 ];
+			$score        = $base_by_tier[ $tier ] ?? 45.0;
+
+			$prefix_len   = mb_strlen( $prefix_bare, 'UTF-8' );
+			$len_ratio    = $prefix_len > 0 ? min( 1, $result['len'] / ( $prefix_len + 1 ) ) : 0;
+
+			$pattern_similarity = $this->pf_similarity_score( $prefix_bare, (string) $pattern, (string) $pattern );
+			$score              = min( 100.0, $score + ( $len_ratio * 4 ) + ( ( $pattern_similarity / 100 ) * 6 ) );
+
+			$is_known_exact = ( 4 === $tier && $len_ratio >= 0.98 );
+
+			$labels = $this->pf_flatten_labels( $label );
+
+			$primary_label = '';
+			foreach ( $labels as $candidate_label ) {
+				$normalized = preg_replace( '/[^a-z0-9]/i', '', $candidate_label );
+				if ( '' !== $normalized ) {
+					$primary_label = $candidate_label;
+					break;
 				}
-
-				$installed = function_exists('cbdc_is_origin_installed') ? cbdc_is_origin_installed($name, ['origins' => $labels]) : false;
-				$matches[] = [
-					'type'      => 'known',
-					'name'      => $name,
-					'slug'      => (string) $pattern,
-					'score'     => round($score, 1),
-					'installed' => (bool) $installed,
-				];
 			}
+
+			if ( '' === $primary_label ) {
+				continue;
+			}
+
+			$name = function_exists( 'cbdc_normalize_origin_label' ) ? cbdc_normalize_origin_label( $primary_label ) : trim( $primary_label );
+			if ( '' === $name ) {
+				continue;
+			}
+
+			$installed = function_exists( 'cbdc_is_origin_installed' ) ? cbdc_is_origin_installed( $name, [ 'origins' => $labels ] ) : false;
+			$matches[] = [
+				'type'      => 'known',
+				'name'      => $name,
+				'slug'      => (string) $pattern,
+				'score'     => round( $score, 1 ),
+				'installed' => (bool) $installed,
+				'source'    => 'pattern',
+				'exact'     => $is_known_exact,
+			];
 		}
 
 		return $matches;
 	}
 
-	private function pf_file_contains(string $file, string $needle): bool {
-		$handle = @fopen($file, 'rb');
-		if (!$handle) {
+	private function pf_file_contains( string $file, string $needle ): bool {
+		$handle = @fopen( $file, 'rb' );
+		if ( ! $handle ) {
 			return false;
 		}
 
-		$needle_len = strlen($needle);
+		$needle_len = strlen( $needle );
 		$tail       = '';
 		$found      = false;
 
-		while (!feof($handle)) {
-			$chunk = fread($handle, 131072);
-			if (false === $chunk) {
+		while ( ! feof( $handle ) ) {
+			$chunk = fread( $handle, 131072 );
+			if ( false === $chunk ) {
 				break;
 			}
 
 			$buffer = $tail . $chunk;
-			if (false !== stripos($buffer, $needle)) {
+			if ( false !== stripos( $buffer, $needle ) ) {
 				$found = true;
 				break;
 			}
 
-			$tail = $needle_len > 1 ? substr($buffer, -($needle_len - 1)) : '';
+			$tail = $needle_len > 1 ? substr( $buffer, -( $needle_len - 1 ) ) : '';
 		}
 
-		fclose($handle);
+		fclose( $handle );
 
 		return $found;
 	}
 
-	private function pf_scan_path_for_prefix(string $path, string $needle, float $deadline, array $exclude_dirs = []): ?string {
-		if (microtime(true) > $deadline) {
+	private function pf_scan_path_for_prefix( string $path, string $needle, float $deadline, array $exclude_dirs = [] ): ?string {
+		if ( microtime( true ) > $deadline ) {
 			return null;
 		}
 
-		if (is_file($path)) {
-			return $this->pf_file_contains($path, $needle) ? $path : null;
+		if ( is_file( $path ) ) {
+			return $this->pf_file_contains( $path, $needle ) ? $path : null;
 		}
 
-		if (!is_dir($path)) {
+		if ( ! is_dir( $path ) ) {
 			return null;
 		}
 
-		$skip_dirs = ['vendor', 'node_modules', '.git', 'tests', 'test', 'languages', 'dist', 'build', 'assets', 'vendor_prefixed'];
+		$skip_dirs = [ 'vendor', 'node_modules', '.git', 'tests', 'test', 'languages', 'dist', 'build', 'assets', 'vendor_prefixed' ];
 
-		$exclude_dirs_norm = array_values(array_filter(array_map(static function ($dir) {
-			return rtrim(str_replace('\\', '/', (string) $dir), '/');
-		}, $exclude_dirs)));
+		$exclude_dirs_norm = array_values( array_filter( array_map( static function ( $dir ) {
+			return rtrim( str_replace( '\\', '/', (string) $dir ), '/' );
+		}, $exclude_dirs ) ) );
 
 		try {
-			$dir_iterator = new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS);
+			$dir_iterator = new RecursiveDirectoryIterator( $path, FilesystemIterator::SKIP_DOTS );
 			$filter       = new RecursiveCallbackFilterIterator(
 				$dir_iterator,
-				static function ($current) use ($skip_dirs, $exclude_dirs_norm) {
-					if ($current->isDir()) {
-						if (in_array(strtolower($current->getFilename()), $skip_dirs, true)) {
+				static function ( $current ) use ( $skip_dirs, $exclude_dirs_norm ) {
+					if ( $current->isDir() ) {
+						if ( in_array( strtolower( $current->getFilename() ), $skip_dirs, true ) ) {
 							return false;
 						}
 
-						$current_path = rtrim(str_replace('\\', '/', $current->getPathname()), '/');
-						foreach ($exclude_dirs_norm as $excluded) {
-							if ($current_path === $excluded || 0 === strpos($current_path . '/', $excluded . '/')) {
+						$current_path = rtrim( str_replace( '\\', '/', $current->getPathname() ), '/' );
+						foreach ( $exclude_dirs_norm as $excluded ) {
+							if ( $current_path === $excluded || 0 === strpos( $current_path . '/', $excluded . '/' ) ) {
 								return false;
 							}
 						}
@@ -327,31 +377,31 @@ trait CBDC_Admin_PrefixFinder {
 						return true;
 					}
 
-					return 'php' === strtolower($current->getExtension());
+					return 'php' === strtolower( $current->getExtension() );
 				}
 			);
-			$iterator = new RecursiveIteratorIterator($filter);
-		} catch (\Exception $exception) {
+			$iterator = new RecursiveIteratorIterator( $filter );
+		} catch ( \Exception $exception ) {
 			return null;
 		}
 
 		$checked = 0;
 
-		foreach ($iterator as $item) {
-			if (microtime(true) > $deadline) {
+		foreach ( $iterator as $item ) {
+			if ( microtime( true ) > $deadline ) {
 				break;
 			}
 
-			if ($item->getSize() > 1500000) {
+			if ( $item->getSize() > 1500000 ) {
 				continue;
 			}
 
 			$checked++;
-			if ($checked > 400) {
+			if ( $checked > 400 ) {
 				break;
 			}
 
-			if ($this->pf_file_contains($item->getPathname(), $needle)) {
+			if ( $this->pf_file_contains( $item->getPathname(), $needle ) ) {
 				return $item->getPathname();
 			}
 		}
@@ -359,22 +409,22 @@ trait CBDC_Admin_PrefixFinder {
 		return null;
 	}
 
-	private function pf_relative_path(string $path): string {
-		$path    = str_replace('\\', '/', $path);
-		$abspath = str_replace('\\', '/', (string) ABSPATH);
+	private function pf_relative_path( string $path ): string {
+		$path    = str_replace( '\\', '/', $path );
+		$abspath = str_replace( '\\', '/', (string) ABSPATH );
 
-		if (0 === strpos($path, $abspath)) {
-			return substr($path, strlen($abspath));
+		if ( 0 === strpos( $path, $abspath ) ) {
+			return substr( $path, strlen( $abspath ) );
 		}
 
-		return basename($path);
+		return basename( $path );
 	}
 
-	private function pf_code_scan_chunk(string $prefix, array $targets, array $skip_names, int $offset, float $budget = 12.0): array {
-		$prefix_bare = rtrim(mb_strtolower(trim($prefix), 'UTF-8'), '_-');
-		$total       = count($targets);
+	private function pf_code_scan_chunk( string $prefix, array $targets, array $skip_names, int $offset, float $budget = 12.0 ): array {
+		$prefix_bare = rtrim( mb_strtolower( trim( $prefix ), 'UTF-8' ), '_-' );
+		$total       = count( $targets );
 
-		if (mb_strlen($prefix_bare, 'UTF-8') < 3) {
+		if ( mb_strlen( $prefix_bare, 'UTF-8' ) < 3 ) {
 			return [
 				'matches'     => [],
 				'next_offset' => $total,
@@ -385,84 +435,87 @@ trait CBDC_Admin_PrefixFinder {
 
 		$needle = $prefix_bare . '_';
 
-		if (function_exists('set_time_limit')) {
-			@set_time_limit((int) ceil($budget) + 15);
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( (int) ceil( $budget ) + 15 );
 		}
 
-		usort($targets, function ($a, $b) use ($prefix_bare) {
-			$score_a = $this->pf_similarity_score($prefix_bare, $a['slug'], $a['name'], $a['text_domain'] ?? '');
-			$score_b = $this->pf_similarity_score($prefix_bare, $b['slug'], $b['name'], $b['text_domain'] ?? '');
+		usort( $targets, function ( $a, $b ) use ( $prefix_bare ) {
+			$score_a = $this->pf_similarity_score( $prefix_bare, $a['slug'], $a['name'], $a['text_domain'] ?? '' );
+			$score_b = $this->pf_similarity_score( $prefix_bare, $b['slug'], $b['name'], $b['text_domain'] ?? '' );
 
 			return $score_b <=> $score_a;
-		});
+		} );
 
-		$cbdc_dir          = defined('CBDC_PLUGIN_DIR') ? rtrim(str_replace('\\', '/', CBDC_PLUGIN_DIR), '/') : '';
+		$cbdc_dir          = defined( 'CBDC_PLUGIN_DIR' ) ? rtrim( str_replace( '\\', '/', CBDC_PLUGIN_DIR ), '/' ) : '';
 		$cbdc_patterns_dir = '' !== $cbdc_dir ? $cbdc_dir . '/includes/patterns' : '';
 
-		$deadline = microtime(true) + $budget;
+		$deadline = microtime( true ) + $budget;
 		$matches  = [];
-		$i        = max(0, $offset);
+		$i        = max( 0, $offset );
 
-		while ($i < $total) {
-			if (microtime(true) > $deadline) {
+		while ( $i < $total ) {
+			if ( microtime( true ) > $deadline ) {
 				break;
 			}
 
-			$target = $targets[$i];
+			$target = $targets[ $i ];
 			$i++;
 
-			$key = mb_strtolower($target['name'], 'UTF-8');
-			if (in_array($key, $skip_names, true)) {
+			$key = mb_strtolower( $target['name'], 'UTF-8' );
+			if ( in_array( $key, $skip_names, true ) ) {
 				continue;
 			}
 
-			$path = $target['dir'] ?? ($target['file'] ?? '');
-			if ('' === $path) {
+			$path = $target['dir'] ?? ( $target['file'] ?? '' );
+			if ( '' === $path ) {
 				continue;
 			}
 
 			$exclude_dirs = [];
-			if ('' !== $cbdc_patterns_dir) {
-				$target_path_norm = rtrim(str_replace('\\', '/', $path), '/');
-				if ($target_path_norm === $cbdc_dir) {
+			if ( '' !== $cbdc_patterns_dir ) {
+				$target_path_norm = rtrim( str_replace( '\\', '/', $path ), '/' );
+				if ( $target_path_norm === $cbdc_dir ) {
 					$exclude_dirs[] = $cbdc_patterns_dir;
 				}
 			}
 
-			$found_in = $this->pf_scan_path_for_prefix($path, $needle, $deadline, $exclude_dirs);
+			$found_in = $this->pf_scan_path_for_prefix( $path, $needle, $deadline, $exclude_dirs );
 
-			if (null !== $found_in) {
+			if ( null !== $found_in ) {
+				$name_similarity = $this->pf_similarity_score( $prefix_bare, $target['slug'], $target['name'], $target['text_domain'] ?? '' );
+				$score           = min( 99.0, round( 74.0 + ( ( $name_similarity / 100 ) * 24 ), 1 ) );
+
 				$matches[] = [
 					'type'      => $target['type'],
 					'name'      => $target['name'],
 					'slug'      => $target['slug'],
-					'score'     => 96.0,
+					'score'     => $score,
 					'installed' => true,
-					'evidence'  => $this->pf_relative_path($found_in),
+					'source'    => 'code',
+					'evidence'  => $this->pf_relative_path( $found_in ),
 				];
 
-				break;
 			}
 		}
 
 		return [
 			'matches'     => $matches,
 			'next_offset' => $i,
-			'done'        => $i >= $total || !empty($matches),
+			'done'        => $i >= $total,
 			'total'       => $total,
 		];
 	}
 
-	private function pf_is_installed(array $targets, string $slug, string $name): bool {
-		$slug_lc = mb_strtolower(trim($slug), 'UTF-8');
-		$name_lc = mb_strtolower(trim($name), 'UTF-8');
+	private function pf_is_installed( array $targets, string $slug, string $name ): bool {
+		$slug_lc = mb_strtolower( trim( $slug ), 'UTF-8' );
+		$name_lc = mb_strtolower( trim( $name ), 'UTF-8' );
 
-		foreach ($targets as $target) {
-			if ('' !== $slug_lc && mb_strtolower($target['slug'], 'UTF-8') === $slug_lc) {
+		foreach ( $targets as $target ) {
+			if ( '' !== $slug_lc && mb_strtolower( $target['slug'], 'UTF-8' ) === $slug_lc ) {
 				return true;
 			}
 
-			if ('' !== $name_lc && mb_strtolower($target['name'], 'UTF-8') === $name_lc) {
+			if ( '' !== $name_lc && mb_strtolower( $target['name'], 'UTF-8' ) === $name_lc ) {
 				return true;
 			}
 		}
@@ -470,48 +523,64 @@ trait CBDC_Admin_PrefixFinder {
 		return false;
 	}
 
-	private function pf_search_wporg(string $prefix, array $targets = []): array|WP_Error {
-		$prefix_clean  = rtrim(trim($prefix), '_-');
-		$prefix_hyphen = str_replace('_', '-', $prefix_clean);
+	private function pf_search_wporg( string $prefix, array $targets = [] ): array {
+		$prefix_clean  = rtrim( trim( $prefix ), '_-' );
+		$prefix_hyphen = str_replace( '_', '-', $prefix_clean );
 
-		$slug_candidates = array_values(array_unique([$prefix_clean, $prefix_hyphen]));
+		$slug_candidates = array_values( array_unique( array_filter( [ $prefix_clean, $prefix_hyphen ] ) ) );
 
-		foreach ($slug_candidates as $slug) {
-			$result = $this->pf_wporg_lookup_by_slug($slug, $prefix_clean, $targets);
-			if (!is_wp_error($result)) {
-				return $result;
+		$items          = [];
+		$last_hard_error = null;
+
+		foreach ( $slug_candidates as $slug ) {
+			$result = $this->pf_wporg_lookup_by_slug( $slug, $prefix_clean, $targets );
+
+			if ( is_wp_error( $result ) ) {
+				if ( $this->pf_is_hard_wporg_error( $result ) ) {
+					$last_hard_error = $result;
+				}
+				continue;
+			}
+
+			if ( ! empty( $result ) ) {
+				$items[] = $result;
 			}
 		}
 
-		$best       = null;
-		$best_score = 0.0;
+		foreach ( [ 'plugin', 'theme' ] as $type ) {
+			foreach ( $slug_candidates as $query ) {
+				$result = $this->pf_wporg_search_single( $query, $type, $prefix_clean, $targets );
 
-		foreach (['plugin', 'theme'] as $type) {
-			foreach ($slug_candidates as $query) {
-				$result = $this->pf_wporg_search_single($query, $type, $prefix_clean, $targets);
-
-				if (is_wp_error($result)) {
+				if ( is_wp_error( $result ) ) {
+					if ( $this->pf_is_hard_wporg_error( $result ) ) {
+						$last_hard_error = $result;
+					}
 					continue;
 				}
 
-				if (!empty($result) && $result['confidence'] > $best_score) {
-					$best       = $result;
-					$best_score = $result['confidence'];
+				foreach ( $result as $row ) {
+					$items[] = $row;
 				}
 			}
 		}
 
-		if (null !== $best) {
-			return $best;
-		}
-
-		return new WP_Error(
-			'cbdc_pf_wporg_no_match',
-			__('No match found on WordPress.org.', 'codingbunny-database-cleaner')
-		);
+		return [
+			'items' => $items,
+			'error' => ( empty( $items ) && null !== $last_hard_error ) ? $last_hard_error : null,
+		];
 	}
 
-	private function pf_wporg_lookup_by_slug(string $slug, string $prefix_clean, array $targets = []): array|WP_Error {
+	private function pf_is_hard_wporg_error( \WP_Error $error ): bool {
+		$soft_codes = [
+			'cbdc_pf_wporg_slug_not_found',
+			'cbdc_pf_wporg_empty',
+			'cbdc_pf_wporg_low_score',
+		];
+
+		return ! in_array( $error->get_error_code(), $soft_codes, true );
+	}
+
+	private function pf_wporg_lookup_by_slug( string $slug, string $prefix_clean, array $targets = [] ): array|\WP_Error {
 		$url = add_query_arg(
 			[
 				'action'                => 'plugin_information',
@@ -522,44 +591,58 @@ trait CBDC_Admin_PrefixFinder {
 			'https://api.wordpress.org/plugins/info/1.2/'
 		);
 
-		$response = wp_remote_get($url, ['timeout' => 10]);
+		$response = wp_remote_get( $url, [ 'timeout' => 10 ] );
 
-		if (is_wp_error($response)) {
+		if ( is_wp_error( $response ) ) {
 			return $response;
 		}
 
-		$code = (int) wp_remote_retrieve_response_code($response);
-		if ($code >= 400) {
-			return new WP_Error('cbdc_pf_wporg_slug_http', 'HTTP ' . $code);
+		$code = (int) wp_remote_retrieve_response_code( $response );
+
+		if ( 404 === $code ) {
+			return new \WP_Error( 'cbdc_pf_wporg_slug_not_found', __( 'No plugin found with this exact slug on WordPress.org.', 'codingbunny-database-cleaner' ) );
 		}
 
-		$body = json_decode((string) wp_remote_retrieve_body($response), true);
-
-		if (!is_array($body) || empty($body['name']) || empty($body['slug'])) {
-			return new WP_Error('cbdc_pf_wporg_slug_not_found', 'Slug not found.');
+		if ( $code >= 400 ) {
+			return new \WP_Error(
+				'cbdc_pf_wporg_slug_http',
+				sprintf(
+					/* translators: %d: HTTP status code returned by the WordPress.org API */
+					__( 'WordPress.org did not respond correctly (HTTP %d).', 'codingbunny-database-cleaner' ),
+					$code
+				)
+			);
 		}
 
-		$item_name = html_entity_decode(sanitize_text_field((string) $body['name']), ENT_QUOTES, 'UTF-8');
-		$item_slug = sanitize_text_field((string) $body['slug']);
-		$score     = $this->pf_similarity_score($prefix_clean, $item_slug, $item_name);
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+
+		if ( ! is_array( $body ) || empty( $body['name'] ) || empty( $body['slug'] ) ) {
+			return new \WP_Error( 'cbdc_pf_wporg_slug_not_found', __( 'No plugin found with this exact slug on WordPress.org.', 'codingbunny-database-cleaner' ) );
+		}
+
+		$item_name = html_entity_decode( sanitize_text_field( (string) $body['name'] ), ENT_QUOTES, 'UTF-8' );
+		$item_slug = sanitize_text_field( (string) $body['slug'] );
+		$score     = $this->pf_similarity_score( $prefix_clean, $item_slug, $item_name );
+
+		$confidence = 80.0 + ( ( $score / 100 ) * 20 );
 
 		return [
 			'name'        => $item_name,
 			'slug'        => $item_slug,
 			'origin_type' => 'plugin',
-			'confidence'  => min(100.0, round(max($score, 85.0), 1)),
+			'confidence'  => min( 100.0, round( $confidence, 1 ) ),
 			'reasoning'   => sprintf(
 				/* translators: %s: plugin slug found on WordPress.org */
-				__('Direct slug match on WordPress.org plugins: "%s".', 'codingbunny-database-cleaner'),
+				__( 'Direct slug match on WordPress.org plugins: "%s".', 'codingbunny-database-cleaner' ),
 				$item_slug
 			),
 			'source'    => 'web',
-			'installed' => $this->pf_is_installed($targets, $item_slug, $item_name),
+			'installed' => $this->pf_is_installed( $targets, $item_slug, $item_name ),
 		];
 	}
 
-	private function pf_wporg_search_single(string $query, string $type, string $prefix_clean, array $targets = []): array|WP_Error {
-		if ('plugin' === $type) {
+	private function pf_wporg_search_single( string $query, string $type, string $prefix_clean, array $targets = [] ): array|\WP_Error {
+		if ( 'plugin' === $type ) {
 			$url = add_query_arg(
 				[
 					'action'                             => 'query_plugins',
@@ -586,271 +669,599 @@ trait CBDC_Admin_PrefixFinder {
 			);
 		}
 
-		$response = wp_remote_get($url, ['timeout' => 10]);
+		$response = wp_remote_get( $url, [ 'timeout' => 10 ] );
 
-		if (is_wp_error($response)) {
+		if ( is_wp_error( $response ) ) {
 			return $response;
 		}
 
-		$code = (int) wp_remote_retrieve_response_code($response);
-		if ($code >= 400) {
-			return new WP_Error(
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( $code >= 400 ) {
+			return new \WP_Error(
 				'cbdc_pf_wporg_http',
 				sprintf(
 					/* translators: 1: HTTP status code, 2: WordPress.org API type (plugin or theme) */
-					__('WordPress.org %2$s API returned HTTP %1$d.', 'codingbunny-database-cleaner'),
+					__( 'WordPress.org %2$s API returned HTTP %1$d.', 'codingbunny-database-cleaner' ),
 					$code,
 					$type
 				)
 			);
 		}
 
-		$body = json_decode((string) wp_remote_retrieve_body($response), true);
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 
 		$items = [];
-		if ('plugin' === $type && isset($body['plugins']) && is_array($body['plugins'])) {
+		if ( 'plugin' === $type && isset( $body['plugins'] ) && is_array( $body['plugins'] ) ) {
 			$items = $body['plugins'];
-		} elseif ('theme' === $type && isset($body['themes']) && is_array($body['themes'])) {
+		} elseif ( 'theme' === $type && isset( $body['themes'] ) && is_array( $body['themes'] ) ) {
 			$items = $body['themes'];
 		}
 
-		if (empty($items)) {
-			return new WP_Error(
+		if ( empty( $items ) ) {
+			return new \WP_Error(
 				'cbdc_pf_wporg_empty',
-				__('No results from WordPress.org.', 'codingbunny-database-cleaner')
+				__( 'No results from WordPress.org.', 'codingbunny-database-cleaner' )
 			);
 		}
 
-		$best       = null;
-		$best_score = 0.0;
+		$candidates = [];
 
-		foreach ($items as $item) {
-			$item_slug = isset($item['slug']) ? (string) $item['slug'] : '';
-			$item_name = isset($item['name']) ? html_entity_decode(sanitize_text_field((string) $item['name']), ENT_QUOTES, 'UTF-8') : '';
+		foreach ( $items as $item ) {
+			$item_slug = isset( $item['slug'] ) ? (string) $item['slug'] : '';
+			$item_name = isset( $item['name'] ) ? html_entity_decode( sanitize_text_field( (string) $item['name'] ), ENT_QUOTES, 'UTF-8' ) : '';
 
-			if ('' === $item_slug || '' === $item_name) {
+			if ( '' === $item_slug || '' === $item_name ) {
 				continue;
 			}
 
-			$score = $this->pf_similarity_score($prefix_clean, $item_slug, $item_name);
+			$score = $this->pf_similarity_score( $prefix_clean, $item_slug, $item_name );
 
-			if ($score > $best_score) {
-				$best_score = $score;
-				$best       = [
-					'name'        => $item_name,
-					'slug'        => $item_slug,
-					'origin_type' => $type,
-					'confidence'  => min(100.0, round($score, 1)),
-					'reasoning'   => sprintf(
-						/* translators: 1: plugin or theme slug, 2: source label e.g. "WordPress.org plugins" */
-						__('Found on %2$s as "%1$s".', 'codingbunny-database-cleaner'),
-						$item_slug,
-						'plugin' === $type
-							? __('WordPress.org plugins', 'codingbunny-database-cleaner')
-							: __('WordPress.org themes', 'codingbunny-database-cleaner')
-					),
-					'source'    => 'web',
-					'installed' => $this->pf_is_installed($targets, $item_slug, $item_name),
-				];
+			if ( $score < 30.0 ) {
+				continue;
 			}
+
+			$candidates[] = [
+				'name'        => $item_name,
+				'slug'        => $item_slug,
+				'origin_type' => $type,
+				'confidence'  => min( 100.0, round( $score, 1 ) ),
+				'reasoning'   => sprintf(
+					/* translators: 1: plugin or theme slug, 2: source label e.g. "WordPress.org plugins" */
+					__( 'Found on %2$s as "%1$s".', 'codingbunny-database-cleaner' ),
+					$item_slug,
+					'plugin' === $type
+						? __( 'WordPress.org plugins', 'codingbunny-database-cleaner' )
+						: __( 'WordPress.org themes', 'codingbunny-database-cleaner' )
+				),
+				'source'    => 'web',
+				'installed' => $this->pf_is_installed( $targets, $item_slug, $item_name ),
+			];
 		}
 
-		if (null === $best || $best_score < 30.0) {
-			return new WP_Error(
+		if ( empty( $candidates ) ) {
+			return new \WP_Error(
 				'cbdc_pf_wporg_low_score',
-				__('No sufficiently similar result found on WordPress.org.', 'codingbunny-database-cleaner')
+				__( 'No sufficiently similar result found on WordPress.org.', 'codingbunny-database-cleaner' )
 			);
 		}
 
-		return $best;
+		usort( $candidates, static function ( $a, $b ) {
+			return $b['confidence'] <=> $a['confidence'];
+		} );
+
+		return array_slice( $candidates, 0, 3 );
 	}
 
-	public function ajax_pf_scan(): void {
-		if (!current_user_can('manage_options')) {
-			wp_send_json_error(['message' => __('Access denied.', 'codingbunny-database-cleaner')], 403);
+	private function pf_veloria_mcp_call( string $method, array $params = [], string $session_id = '', bool $notification = false ): array|\WP_Error {
+		$payload = [
+			'jsonrpc' => '2.0',
+			'method'  => $method,
+			'params'  => (object) $params,
+		];
+
+		if ( ! $notification ) {
+			$payload['id'] = wp_generate_uuid4();
 		}
 
-		check_ajax_referer('cbdc_pf_action', 'nonce');
+		$headers = [
+			'Content-Type' => 'application/json',
+			'Accept'       => 'application/json, text/event-stream',
+		];
 
-		$prefix = isset($_POST['prefix']) ? trim(sanitize_text_field(wp_unslash($_POST['prefix']))) : '';
-
-		if ('' === $prefix) {
-			wp_send_json_error(['message' => __('Please enter a prefix to search for.', 'codingbunny-database-cleaner')]);
+		if ( '' !== $session_id ) {
+			$headers['Mcp-Session-Id'] = $session_id;
 		}
 
-		$merged = [];
-		foreach ($this->pf_curated_matches($prefix) as $row) {
-			$this->pf_merge_row($merged, $row);
+		$response = wp_remote_post(
+			'https://veloria.dev/mcp',
+			[
+				'timeout' => 15,
+				'headers' => $headers,
+				'body'    => wp_json_encode( $payload ),
+			]
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
 		}
 
-		$result = $this->pf_best_match($merged);
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( $code >= 400 ) {
+			return new \WP_Error(
+				'cbdc_pf_veloria_http',
+				sprintf(
+					/* translators: %d: HTTP status code returned by the remote search service */
+					__( 'The remote search service did not respond correctly (HTTP %d).', 'codingbunny-database-cleaner' ),
+					$code
+				)
+			);
+		}
 
-		wp_send_json_success([
-			'prefix'       => $prefix,
-			'result'       => $result,
-			'strong_match' => null !== $result && $result['score'] >= 75.0,
-			'stage'        => 'pattern',
-		]);
+		$returned_session = (string) wp_remote_retrieve_header( $response, 'mcp-session-id' );
+
+		return [
+			'session_id' => '' !== $returned_session ? $returned_session : $session_id,
+			'body'       => (string) wp_remote_retrieve_body( $response ),
+		];
 	}
 
-	public function ajax_pf_deep_scan(): void {
-		if (!current_user_can('manage_options')) {
-			wp_send_json_error(['message' => __('Access denied.', 'codingbunny-database-cleaner')], 403);
-		}
+	private function pf_veloria_parse_body( string $body ): ?array {
+		$trimmed = trim( $body );
 
-		check_ajax_referer('cbdc_pf_action', 'nonce');
-
-		if (function_exists('set_time_limit')) {
-			@set_time_limit(30);
-		}
-
-		$prefix = isset($_POST['prefix']) ? trim(sanitize_text_field(wp_unslash($_POST['prefix']))) : '';
-		$offset = isset($_POST['offset']) ? max(0, (int) $_POST['offset']) : 0;
-
-		if ('' === $prefix) {
-			wp_send_json_error(['message' => __('Please enter a prefix to search for.', 'codingbunny-database-cleaner')]);
-		}
-
-		$targets = $this->pf_collect_targets();
-
-		$merged = [];
-		foreach ($this->pf_curated_matches($prefix) as $row) {
-			$this->pf_merge_row($merged, $row);
-		}
-
-		$chunk = $this->pf_code_scan_chunk($prefix, $targets, array_keys($merged), $offset);
-		foreach ($chunk['matches'] as $row) {
-			$this->pf_merge_row($merged, $row);
-		}
-
-		$result = $this->pf_best_match($merged);
-
-		if (null !== $result && $result['score'] >= 75.0) {
-			wp_send_json_success([
-				'prefix'       => $prefix,
-				'result'       => $result,
-				'strong_match' => true,
-				'finished'     => true,
-				'stage'        => 'code',
-			]);
-		}
-
-		if (!$chunk['done']) {
-			wp_send_json_success([
-				'prefix'      => $prefix,
-				'finished'    => false,
-				'next_offset' => $chunk['next_offset'],
-				'total'       => $chunk['total'],
-				'stage'       => 'code',
-			]);
-		}
-
-		$web_result = $this->pf_search_wporg($prefix, $targets);
-		if (!is_wp_error($web_result)) {
-			$this->pf_merge_row($merged, [
-				'type'      => $web_result['origin_type'],
-				'name'      => $web_result['name'],
-				'slug'      => $web_result['slug'] ?? sanitize_title($web_result['name']),
-				'score'     => $web_result['confidence'],
-				'installed' => $web_result['installed'],
-				'source'    => 'web',
-			]);
-			$result = $this->pf_best_match($merged);
-		}
-
-		wp_send_json_success([
-			'prefix'       => $prefix,
-			'result'       => $result,
-			'strong_match' => null !== $result && $result['score'] >= 75.0,
-			'finished'     => true,
-			'stage'        => 'web',
-		]);
-	}
-
-	private function pf_merge_row(array &$merged, array $row): void {
-		$key = mb_strtolower($row['name'], 'UTF-8');
-		if (!isset($merged[$key]) || $row['score'] > $merged[$key]['score']) {
-			$merged[$key] = $row;
-		} elseif (!empty($row['installed']) && empty($merged[$key]['installed'])) {
-			$merged[$key]['installed'] = true;
-		}
-	}
-
-	private function pf_best_match(array $merged): ?array {
-		$results = array_values($merged);
-
-		if (empty($results)) {
+		if ( '' === $trimmed ) {
 			return null;
 		}
 
-		usort($results, static function ($a, $b) {
+		if ( '{' === substr( $trimmed, 0, 1 ) ) {
+			$decoded = json_decode( $trimmed, true );
+			return is_array( $decoded ) ? $decoded : null;
+		}
+
+		$last_json = null;
+
+		foreach ( preg_split( '/\r?\n/', $trimmed ) as $line ) {
+			if ( 0 === strpos( $line, 'data:' ) ) {
+				$decoded = json_decode( trim( substr( $line, 5 ) ), true );
+				if ( is_array( $decoded ) ) {
+					$last_json = $decoded;
+				}
+			}
+		}
+
+		return $last_json;
+	}
+
+	private function pf_veloria_search_source( string $session_id, string $prefix_clean, string $source, array $targets ): array {
+		$call = $this->pf_veloria_mcp_call(
+			'tools/call',
+			[
+				'name'      => 'search_code',
+				'arguments' => [
+					'query'          => preg_quote( $prefix_clean, '/' ),
+					'repo'           => $source,
+					'file_match'     => '\.php$',
+					'case_sensitive' => true,
+					'limit'          => 100,
+				],
+			],
+			$session_id
+		);
+
+		if ( is_wp_error( $call ) ) {
+			return [ 'items' => [], 'error' => $call ];
+		}
+
+		$decoded = $this->pf_veloria_parse_body( $call['body'] );
+
+		if ( ! is_array( $decoded ) ) {
+			return [
+				'items' => [],
+				'error' => new \WP_Error( 'cbdc_pf_veloria_bad_response', __( 'The remote search service returned an unexpected response.', 'codingbunny-database-cleaner' ) ),
+			];
+		}
+
+		if ( isset( $decoded['error'] ) ) {
+			$message = isset( $decoded['error']['message'] ) ? (string) $decoded['error']['message'] : __( 'The remote search service returned an error.', 'codingbunny-database-cleaner' );
+			return [ 'items' => [], 'error' => new \WP_Error( 'cbdc_pf_veloria_rpc_error', $message ) ];
+		}
+
+		$content_text = null;
+		$result       = $decoded['result'] ?? null;
+
+		if ( is_array( $result ) && isset( $result['content'] ) && is_array( $result['content'] ) ) {
+			foreach ( $result['content'] as $block ) {
+				if ( isset( $block['type'], $block['text'] ) && 'text' === $block['type'] ) {
+					$content_text = (string) $block['text'];
+					break;
+				}
+			}
+		}
+
+		if ( null === $content_text ) {
+			return [ 'items' => [], 'error' => null ];
+		}
+
+		if ( ! empty( $result['isError'] ) ) {
+			return [ 'items' => [], 'error' => new \WP_Error( 'cbdc_pf_veloria_tool_error', trim( $content_text ) ) ];
+		}
+
+		$items = $this->pf_veloria_parse_summary( $content_text, $prefix_clean, $source, $targets );
+
+		return [ 'items' => $items, 'error' => null ];
+	}
+
+	private function pf_veloria_parse_summary( string $text, string $prefix_clean, string $source, array $targets ): array {
+		$items = [];
+
+		foreach ( preg_split( '/\r?\n/', $text ) as $line ) {
+			if ( ! preg_match( '/^\s*(.+?)\s+\(([a-z0-9\-]+)\)\s+v\S+\s+—\s+(\d+)\s+matches/u', $line, $m ) ) {
+				continue;
+			}
+
+			$name      = html_entity_decode( sanitize_text_field( trim( $m[1] ) ), ENT_QUOTES, 'UTF-8' );
+			$slug      = sanitize_title( $m[2] );
+			$hit_count = (int) $m[3];
+
+			if ( '' === $slug || $hit_count < 1 ) {
+				continue;
+			}
+
+			$name_similarity = $this->pf_similarity_score( $prefix_clean, $slug, $name );
+
+			if ( $name_similarity < 20.0 && $hit_count < 2 ) {
+				continue;
+			}
+
+			$confidence = min( 99.0, round( 65.0 + ( min( $hit_count, 5 ) * 3 ) + ( ( $name_similarity / 100 ) * 20 ), 1 ) );
+
+			$items[] = [
+				'name'        => $name,
+				'slug'        => $slug,
+				'origin_type' => 'themes' === $source ? 'theme' : 'plugin',
+				'confidence'  => $confidence,
+				'reasoning'   => sprintf(
+					/* translators: %s: plugin or theme slug found via the WordPress.org-wide code search */
+					__( 'Found via extended source code search: "%s".', 'codingbunny-database-cleaner' ),
+					$slug
+				),
+				'source'    => 'veloria',
+				'installed' => $this->pf_is_installed( $targets, $slug, $name ),
+			];
+		}
+
+		return $items;
+	}
+
+	private function pf_veloria_scan( string $prefix, array $targets = [] ): array {
+		$prefix_clean = rtrim( trim( $prefix ), '_-' );
+
+		if ( mb_strlen( $prefix_clean, 'UTF-8' ) < 3 ) {
+			return [ 'items' => [], 'error' => null ];
+		}
+
+		$init = $this->pf_veloria_mcp_call(
+			'initialize',
+			[
+				'protocolVersion' => '2025-06-18',
+				'capabilities'    => (object) [],
+				'clientInfo'      => [
+					'name'    => 'CodingBunny Database Cleaner',
+					'version' => defined( 'CBDC_PLUGIN_VERSION' ) ? CBDC_PLUGIN_VERSION : '1.0.0',
+				],
+			]
+		);
+
+		if ( is_wp_error( $init ) ) {
+			return [ 'items' => [], 'error' => $init ];
+		}
+
+		$session_id = $init['session_id'];
+
+		if ( '' === $session_id ) {
+			return [
+				'items' => [],
+				'error' => new \WP_Error( 'cbdc_pf_veloria_no_session', __( 'The remote search service did not return a session.', 'codingbunny-database-cleaner' ) ),
+			];
+		}
+
+		$this->pf_veloria_mcp_call( 'notifications/initialized', [], $session_id, true );
+
+		$items      = [];
+		$last_error = null;
+
+		foreach ( [ 'plugins', 'themes' ] as $source ) {
+			$result = $this->pf_veloria_search_source( $session_id, $prefix_clean, $source, $targets );
+
+			if ( $result['error'] instanceof \WP_Error ) {
+				$last_error = $result['error'];
+				continue;
+			}
+
+			foreach ( $result['items'] as $item ) {
+				$items[] = $item;
+			}
+		}
+
+		usort( $items, static function ( $a, $b ) {
+			return $b['confidence'] <=> $a['confidence'];
+		} );
+
+		return [
+			'items' => array_slice( $items, 0, 5 ),
+			'error' => ( empty( $items ) && null !== $last_error ) ? $last_error : null,
+		];
+	}
+
+	private function pf_merge_row( array &$merged, array $row ): void {
+		$key = mb_strtolower( $row['name'], 'UTF-8' );
+
+		if ( ! isset( $merged[ $key ] ) || $row['score'] > $merged[ $key ]['score'] ) {
+			if ( isset( $merged[ $key ] ) && ! empty( $merged[ $key ]['exact'] ) ) {
+				$row['exact'] = true;
+			}
+			$merged[ $key ] = $row;
+			return;
+		}
+
+		if ( ! empty( $row['installed'] ) && empty( $merged[ $key ]['installed'] ) ) {
+			$merged[ $key ]['installed'] = true;
+		}
+
+		if ( ! empty( $row['exact'] ) && empty( $merged[ $key ]['exact'] ) ) {
+			$merged[ $key ]['exact'] = true;
+		}
+	}
+
+	private function pf_is_known_exact_match( ?array $result ): bool {
+		return null !== $result && 'pattern' === ( $result['source'] ?? '' ) && ! empty( $result['exact'] );
+	}
+
+	private function pf_best_match( array $merged ): ?array {
+		$results = array_values( $merged );
+
+		if ( empty( $results ) ) {
+			return null;
+		}
+
+		usort( $results, static function ( $a, $b ) {
 			return $b['score'] <=> $a['score'];
-		});
+		} );
 
 		return $results[0];
 	}
 
-	public function enqueue_prefix_finder_assets($hook): void {
-		if (false === strpos((string) $hook, 'cbdc-report-match')) {
+	public function ajax_pf_scan(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Access denied.', 'codingbunny-database-cleaner' ) ], 403 );
+		}
+
+		check_ajax_referer( 'cbdc_pf_action', 'nonce' );
+
+		$prefix = isset( $_POST['prefix'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['prefix'] ) ) ) : '';
+
+		if ( '' === $prefix ) {
+			wp_send_json_error( [ 'message' => __( 'Please enter a prefix to search for.', 'codingbunny-database-cleaner' ) ] );
+		}
+
+		$merged = [];
+		foreach ( $this->pf_curated_matches( $prefix ) as $row ) {
+			$this->pf_merge_row( $merged, $row );
+		}
+
+		$result = $this->pf_best_match( $merged );
+
+		wp_send_json_success( [
+			'prefix'       => $prefix,
+			'result'       => $result,
+			'all_results'  => array_values( $merged ),
+			'strong_match' => $this->pf_is_known_exact_match( $result ),
+			'stage'        => 'pattern',
+		] );
+	}
+
+	public function ajax_pf_veloria_scan(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Access denied.', 'codingbunny-database-cleaner' ) ], 403 );
+		}
+
+		check_ajax_referer( 'cbdc_pf_action', 'nonce' );
+
+		$prefix = isset( $_POST['prefix'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['prefix'] ) ) ) : '';
+
+		if ( '' === $prefix ) {
+			wp_send_json_error( [ 'message' => __( 'Please enter a prefix to search for.', 'codingbunny-database-cleaner' ) ] );
+		}
+
+		$targets        = $this->pf_collect_targets();
+		$veloria_result = $this->pf_veloria_scan( $prefix, $targets );
+
+		$matches = [];
+		foreach ( $veloria_result['items'] as $item ) {
+			$matches[] = [
+				'type'      => $item['origin_type'],
+				'name'      => $item['name'],
+				'slug'      => $item['slug'],
+				'score'     => $item['confidence'],
+				'installed' => $item['installed'],
+				'source'    => 'veloria',
+			];
+		}
+
+		wp_send_json_success( [
+			'prefix'  => $prefix,
+			'matches' => $matches,
+			'error'   => ( $veloria_result['error'] instanceof \WP_Error ) ? $veloria_result['error']->get_error_message() : null,
+			'stage'   => 'veloria',
+		] );
+	}
+
+	public function ajax_pf_deep_scan(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Access denied.', 'codingbunny-database-cleaner' ) ], 403 );
+		}
+
+		check_ajax_referer( 'cbdc_pf_action', 'nonce' );
+
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 30 );
+		}
+
+		$prefix = isset( $_POST['prefix'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['prefix'] ) ) ) : '';
+		$offset = isset( $_POST['offset'] ) ? max( 0, (int) $_POST['offset'] ) : 0;
+
+		if ( '' === $prefix ) {
+			wp_send_json_error( [ 'message' => __( 'Please enter a prefix to search for.', 'codingbunny-database-cleaner' ) ] );
+		}
+
+		$targets = $this->pf_collect_targets();
+
+		$known_names = [];
+		foreach ( $this->pf_curated_matches( $prefix ) as $row ) {
+			if ( ! empty( $row['exact'] ) ) {
+				$known_names[] = mb_strtolower( $row['name'], 'UTF-8' );
+			}
+		}
+
+		$chunk = $this->pf_code_scan_chunk( $prefix, $targets, $known_names, $offset );
+
+		wp_send_json_success( [
+			'prefix'      => $prefix,
+			'matches'     => $chunk['matches'],
+			'finished'    => $chunk['done'],
+			'next_offset' => $chunk['next_offset'],
+			'total'       => $chunk['total'],
+			'stage'       => 'code',
+		] );
+	}
+
+	public function ajax_pf_web_scan(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Access denied.', 'codingbunny-database-cleaner' ) ], 403 );
+		}
+
+		check_ajax_referer( 'cbdc_pf_action', 'nonce' );
+
+		$prefix = isset( $_POST['prefix'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['prefix'] ) ) ) : '';
+
+		if ( '' === $prefix ) {
+			wp_send_json_error( [ 'message' => __( 'Please enter a prefix to search for.', 'codingbunny-database-cleaner' ) ] );
+		}
+
+		$targets    = $this->pf_collect_targets();
+		$web_result = $this->pf_search_wporg( $prefix, $targets );
+
+		$matches = [];
+		foreach ( $web_result['items'] as $item ) {
+			$matches[] = [
+				'type'      => $item['origin_type'],
+				'name'      => $item['name'],
+				'slug'      => $item['slug'] ?? sanitize_title( $item['name'] ),
+				'score'     => $item['confidence'],
+				'installed' => $item['installed'],
+				'source'    => 'web',
+			];
+		}
+
+		wp_send_json_success( [
+			'prefix'  => $prefix,
+			'matches' => $matches,
+			'error'   => ( $web_result['error'] instanceof \WP_Error ) ? $web_result['error']->get_error_message() : null,
+			'stage'   => 'web',
+		] );
+	}
+
+	public function enqueue_prefix_finder_assets( $hook ): void {
+		if ( false === strpos( (string) $hook, 'cbdc-report-match' ) ) {
 			return;
 		}
 
 		$js_file = CBDC_PLUGIN_DIR . 'assets/js/cbdc-prefix-finder.js';
-		$js_ver  = file_exists($js_file) ? filemtime($js_file) : CBDC_PLUGIN_VERSION;
+		$js_ver  = file_exists( $js_file ) ? filemtime( $js_file ) : CBDC_PLUGIN_VERSION;
 
-		wp_enqueue_script('cbdc-prefix-finder', CBDC_PLUGIN_URL . 'assets/js/cbdc-prefix-finder.js', [], $js_ver, true);
+		wp_enqueue_script( 'cbdc-prefix-finder', CBDC_PLUGIN_URL . 'assets/js/cbdc-prefix-finder.js', [], $js_ver, true );
 		wp_localize_script(
 			'cbdc-prefix-finder',
 			'cbdcPrefixFinder',
 			[
-				'nonce'   => wp_create_nonce('cbdc_pf_action'),
-				'ajaxUrl' => admin_url('admin-ajax.php'),
+				'nonce'   => wp_create_nonce( 'cbdc_pf_action' ),
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 				'i18n'    => [
-					'enterPrefix'           => __('Please enter a prefix to search for.', 'codingbunny-database-cleaner'),
-					'noResults'             => __('No matching plugin or theme found, even after checking the source code and the WordPress.org repository.', 'codingbunny-database-cleaner'),
-					'genericError'          => __('Something went wrong. Please try again.', 'codingbunny-database-cleaner'),
-					'plugin'                => __('plugin', 'codingbunny-database-cleaner'),
-					'theme'                 => __('theme', 'codingbunny-database-cleaner'),
-					'known'                 => __('known plugin/theme', 'codingbunny-database-cleaner'),
-					'unknown'               => __('unknown plugin/theme', 'codingbunny-database-cleaner'),
-					'installed'             => __('Installed', 'codingbunny-database-cleaner'),
-					'notInstalled'          => __('Not installed', 'codingbunny-database-cleaner'),
-					'stepPattern'           => __('Checking known file patterns…', 'codingbunny-database-cleaner'),
-					'stepCode'              => __('Scanning plugin/theme source code…', 'codingbunny-database-cleaner'),
-					'stepWeb'               => __('Searching the WordPress.org repository…', 'codingbunny-database-cleaner'),
-					'reportMatch'           => __('Report this match', 'codingbunny-database-cleaner'),
-					/* translators: %s: name of the plugin/theme/software this match refers to */
-					'reportMatchFor'        => __('Report match: %s', 'codingbunny-database-cleaner'),
+					'enterPrefix'         => __( 'Please enter a prefix to search for.', 'codingbunny-database-cleaner' ),
+					'noResults'           => __( 'No matching plugin or theme found, even after checking the source code and the WordPress.org repository.', 'codingbunny-database-cleaner' ),
+					'genericError'        => __( 'Something went wrong. Please try again.', 'codingbunny-database-cleaner' ),
+					'resultsHeading'      => __( 'Top matches', 'codingbunny-database-cleaner' ),
+					'colName'             => __( 'Name', 'codingbunny-database-cleaner' ),
+					'colScore'            => __( 'Score', 'codingbunny-database-cleaner' ),
+					'colSource'           => __( 'Source', 'codingbunny-database-cleaner' ),
+					'colInstalled'        => __( 'Installed', 'codingbunny-database-cleaner' ),
+					'colActions'          => __( 'Actions', 'codingbunny-database-cleaner' ),
+					'plugin'              => __( 'Plugin', 'codingbunny-database-cleaner' ),
+					'theme'               => __( 'Theme', 'codingbunny-database-cleaner' ),
+					'installed'           => __( 'Yes', 'codingbunny-database-cleaner' ),
+					'notInstalled'        => __( 'No', 'codingbunny-database-cleaner' ),
+					'source_pattern'      => __( 'Local database', 'codingbunny-database-cleaner' ),
+					'source_veloria'      => __( 'Extended code search', 'codingbunny-database-cleaner' ),
+					'source_code'         => __( 'Code scan', 'codingbunny-database-cleaner' ),
+					'source_web'          => __( 'WordPress.org', 'codingbunny-database-cleaner' ),
+					'reportMatch'         => __( 'Report this match', 'codingbunny-database-cleaner' ),
+					'stagePending'        => __( 'Waiting…', 'codingbunny-database-cleaner' ),
+					'stageRunning'        => __( 'Scanning…', 'codingbunny-database-cleaner' ),
+					'stageSkipped'        => __( 'Skipped — an exact match was already found', 'codingbunny-database-cleaner' ),
+					'stageErrorGeneric'   => __( 'Could not complete this step', 'codingbunny-database-cleaner' ),
+					/* translators: %d: number of matches found in this stage */
+					'stageFoundCount'     => __( '%d match(es) found', 'codingbunny-database-cleaner' ),
+					'stageNoneFound'      => __( 'No matches found', 'codingbunny-database-cleaner' ),
+					'stagePartial'        => __( 'Stopped early (time limit) — not every plugin/theme was checked', 'codingbunny-database-cleaner' ),
 					/* translators: %s: the searched prefix */
-					'narrativeIntro'        => __('Here is what I found for the prefix "%s":', 'codingbunny-database-cleaner'),
-					'narrativeMatch'        => __('The most accurate match is the', 'codingbunny-database-cleaner'),
-					'narrativeInstalled'    => __('which is currently installed on this site', 'codingbunny-database-cleaner'),
-					'narrativeNotInstalled' => __('which does not appear to be installed here', 'codingbunny-database-cleaner'),
-					'narrativeWithScore'    => __('with a match confidence of', 'codingbunny-database-cleaner'),
-					'partialScan'           => __('The code scan ran out of time before checking every installed plugin and theme, so a more accurate match may still exist.', 'codingbunny-database-cleaner'),
-					/* translators: 1: searched prefix, 2: plugin/theme type label, 3: matched name, 4: match score, 5: installed status text */
-					'reportNotesTemplate'   => __('Prefix "%1$s" matched %2$s "%3$s" with %4$s%% confidence (%5$s).', 'codingbunny-database-cleaner'),
-					'reportInstalledText'    => __('installed on this site', 'codingbunny-database-cleaner'),
-					'reportNotInstalledText' => __('not installed on this site', 'codingbunny-database-cleaner'),
+					'narrativeIntro'        => __( 'Here is what I found for the prefix "%s":', 'codingbunny-database-cleaner' ),
+					'narrativeMatch'        => __( 'The most accurate match is the', 'codingbunny-database-cleaner' ),
+					'narrativeInstalled'    => __( 'which is currently installed on this site', 'codingbunny-database-cleaner' ),
+					'narrativeNotInstalled' => __( 'which does not appear to be installed here', 'codingbunny-database-cleaner' ),
+					'narrativeWithScore'    => __( 'with a match confidence of', 'codingbunny-database-cleaner' ),
+					'partialScan'           => __( 'The code scan ran out of time before checking every installed plugin and theme, so a more accurate match may still exist.', 'codingbunny-database-cleaner' ),
+					/* translators: 1: searched prefix, 2: matched plugin/theme name, 3: match score percentage */
+					'reportNotesTemplate'   => __( 'Prefix "%1$s" matched "%2$s" with %3$s% confidence.', 'codingbunny-database-cleaner' ),
 				],
 			]
 		);
 	}
 
 	public function render_prefix_finder_panel(): void {
-		echo '<p class="cbdc-pf-intro">' . esc_html__('The scan will identify which plugins or themes the entered prefix is associated with. Prefix Scanner performs both a local scan and a secure remote scan, using the official WordPress APIs to query the WordPress repository.', 'codingbunny-database-cleaner') . '</p>';
+		echo '<p class="cbdc-pf-intro">' . esc_html__( 'The scan will identify which plugins or themes the entered prefix is associated with. Prefix Scanner performs both a local scan and a secure remote scan, using the official WordPress APIs to query the WordPress repository.', 'codingbunny-database-cleaner' ) . '</p>';
 		echo '<div class="cbdc-pf-card">';
-		echo '<label class="cbdc-pf-label" for="cbdc-pf-prefix-input">' . esc_html__('Prefix to scan', 'codingbunny-database-cleaner') . '</label>';
+		echo '<label class="cbdc-pf-label" for="cbdc-pf-prefix-input">' . esc_html__( 'Prefix to scan', 'codingbunny-database-cleaner' ) . '</label>';
 		echo '<div class="cbdc-pf-search-row">';
 		printf(
 			'<input type="text" id="cbdc-pf-prefix-input" class="regular-text" placeholder="%s" />',
-			esc_attr__('e.g. wpforms_', 'codingbunny-database-cleaner')
+			esc_attr__( 'e.g. wpforms_', 'codingbunny-database-cleaner' )
 		);
-		echo '<button type="button" id="cbdc-pf-scan-btn" class="button button-primary">' . esc_html__('Start scan', 'codingbunny-database-cleaner') . '</button>';
+		echo '<button type="button" id="cbdc-pf-scan-btn" class="button button-primary">' . esc_html__( 'Start scan', 'codingbunny-database-cleaner' ) . '</button>';
 		echo '</div>';
-		echo '<div id="cbdc-pf-progress" class="cbdc-pf-progress" style="display:none;">';
-		echo '<div class="cbdc-pf-progress__bar"><div class="cbdc-pf-progress__fill"></div></div>';
-		echo '<p id="cbdc-pf-progress-label" class="cbdc-pf-progress__label"></p>';
+		echo '<div id="cbdc-pf-stages" class="cbdc-pf-stages" style="display:none;">';
+		echo '<ul class="cbdc-pf-stages__list">';
+
+		$stages = [
+			'pattern' => __( 'Local database', 'codingbunny-database-cleaner' ),
+			'code'    => __( 'Local source code', 'codingbunny-database-cleaner' ),
+			'veloria' => __( 'Extended code search', 'codingbunny-database-cleaner' ),
+			'web'     => __( 'WordPress.org repository', 'codingbunny-database-cleaner' ),
+		];
+
+		foreach ( $stages as $stage_key => $stage_label ) {
+			printf(
+				'<li class="cbdc-pf-stage is-pending" data-stage="%s">' .
+				'<span class="cbdc-pf-stage__icon" aria-hidden="true"></span>' .
+				'<span class="cbdc-pf-stage__body">' .
+				'<span class="cbdc-pf-stage__label">%s</span>' .
+				'<span class="cbdc-pf-stage__detail"></span>' .
+				'</span>' .
+				'</li>',
+				esc_attr( $stage_key ),
+				esc_html( $stage_label )
+			);
+		}
+
+		echo '</ul>';
 		echo '</div>';
 		echo '<div id="cbdc-pf-results"></div>';
 		echo '</div>';

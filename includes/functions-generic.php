@@ -7,6 +7,13 @@ defined('CBDC_PATTERNS_DIR') || define('CBDC_PATTERNS_DIR', CBDC_PLUGIN_DIR . 'i
 defined('CBDC_PATTERNS_CACHE_TTL') || define('CBDC_PATTERNS_CACHE_TTL', DAY_IN_SECONDS);
 defined('CBDC_PLUGINS_INFO_CACHE_TTL') || define('CBDC_PLUGINS_INFO_CACHE_TTL', 10 * MINUTE_IN_SECONDS);
 
+defined('CBDC_SLUG_VARIANT_SUFFIXES') || define('CBDC_SLUG_VARIANT_SUFFIXES', [
+    '-pro',
+    '-premium',
+    '-lite',
+    '-free',
+]);
+
 require_once __DIR__ . '/integrations/as.php';
 require_once __DIR__ . '/integrations/edd.php';
 require_once __DIR__ . '/integrations/freemius.php';
@@ -343,9 +350,25 @@ function cbdc_normalize_origin_label($label)
 
 function cbdc_collect_label_origins($label, array &$origins_matched, array &$patterns_matched, $pattern_key = '')
 {
-    $labels = is_array($label) ? $label : [$label];
-    foreach ($labels as $l) {
-        $normalized = cbdc_normalize_origin_label($l);
+    $candidates = cbdc_normalize_pattern_entry($label);
+
+    $resolved_candidates = [];
+    $has_installed_match = false;
+    foreach ($candidates as $candidate) {
+        $resolved = cbdc_resolve_origin_candidate($candidate);
+        $resolved_candidates[] = $resolved;
+        if (!empty($resolved['installed'])) {
+            $has_installed_match = true;
+        }
+    }
+
+    foreach ($resolved_candidates as $resolved) {
+        if ($has_installed_match && empty($resolved['installed'])) {
+            continue;
+        }
+
+        $normalized = cbdc_normalize_origin_label($resolved['name']);
+
         if ('' === $normalized) {
             continue;
         }
@@ -353,6 +376,7 @@ function cbdc_collect_label_origins($label, array &$origins_matched, array &$pat
             $origins_matched[] = $normalized;
         }
     }
+
     if ('' !== $pattern_key && !in_array($pattern_key, $patterns_matched, true)) {
         $patterns_matched[] = $pattern_key;
     }
@@ -387,6 +411,140 @@ function cbdc_resolve_display_name_from_slug_lc(string $slug_lc): string
         }
     }
     return '';
+}
+
+function cbdc_canonicalize_slug_variant($slug_lc)
+{
+    $slug_lc = (string) $slug_lc;
+    if ('' === $slug_lc) {
+        return '';
+    }
+
+    $suffixes = CBDC_SLUG_VARIANT_SUFFIXES;
+    usort($suffixes, static function ($a, $b) {
+        return mb_strlen((string) $b, 'UTF-8') - mb_strlen((string) $a, 'UTF-8');
+    });
+
+    $changed = true;
+    while ($changed) {
+        $changed = false;
+        foreach ($suffixes as $suffix) {
+            $len = mb_strlen((string) $suffix, 'UTF-8');
+            if ($len > 0 && mb_substr($slug_lc, -$len, $len, 'UTF-8') === $suffix) {
+                $slug_lc = mb_substr($slug_lc, 0, mb_strlen($slug_lc, 'UTF-8') - $len, 'UTF-8');
+                $changed = true;
+                break;
+            }
+        }
+    }
+
+    return $slug_lc;
+}
+
+function cbdc_resolve_display_name_from_slug_lc_tolerant(string $slug_lc): array
+{
+    $target_base = cbdc_canonicalize_slug_variant($slug_lc);
+    if ('' === $target_base) {
+        return [];
+    }
+
+    cbdc_load_get_plugins();
+    $all_plugins = function_exists('get_plugins') ? get_plugins() : [];
+    foreach ($all_plugins as $basename => $plugin_data) {
+        $installed_slug = cbdc_slug_lc_from_basename($basename);
+        if ('' !== $installed_slug && cbdc_canonicalize_slug_variant($installed_slug) === $target_base) {
+            return [
+                'name' => cbdc_name_from_basename($basename, $all_plugins),
+                'slug' => $installed_slug,
+            ];
+        }
+    }
+
+    return [];
+}
+
+function cbdc_resolve_theme_name_from_slug_lc(string $slug_lc): string
+{
+    if ('' === $slug_lc) {
+        return '';
+    }
+
+    $theme = wp_get_theme();
+    if (!$theme || !$theme->exists()) {
+        return '';
+    }
+
+    $stylesheet_lc = mb_strtolower((string) $theme->get_stylesheet(), 'UTF-8');
+    $template_lc = mb_strtolower((string) $theme->get_template(), 'UTF-8');
+
+    if ($slug_lc === $stylesheet_lc || $slug_lc === $template_lc) {
+        return (string) $theme->get('Name');
+    }
+
+    return '';
+}
+
+function cbdc_normalize_pattern_entry($raw)
+{
+    if (is_string($raw)) {
+        return [['name' => $raw, 'slug' => null]];
+    }
+
+    if (!is_array($raw)) {
+        return [];
+    }
+
+    if (isset($raw['name']) && !isset($raw[0])) {
+        return [[
+            'name' => (string) $raw['name'],
+            'slug' => !empty($raw['slug']) ? (string) $raw['slug'] : null,
+        ]];
+    }
+
+    $normalized = [];
+    foreach ($raw as $item) {
+        if (is_string($item)) {
+            $normalized[] = ['name' => $item, 'slug' => null];
+        } elseif (is_array($item) && isset($item['name'])) {
+            $normalized[] = [
+                'name' => (string) $item['name'],
+                'slug' => !empty($item['slug']) ? (string) $item['slug'] : null,
+            ];
+        }
+    }
+
+    return $normalized;
+}
+
+function cbdc_resolve_origin_candidate(array $candidate)
+{
+    $name = trim((string) ($candidate['name'] ?? ''));
+    $slug = !empty($candidate['slug']) ? mb_strtolower((string) $candidate['slug'], 'UTF-8') : null;
+
+    if (null === $slug) {
+        return [
+            'name' => $name,
+            'slug' => null,
+            'installed' => cbdc_is_label_installed($name),
+        ];
+    }
+
+    $live_plugin_name = cbdc_resolve_display_name_from_slug_lc($slug);
+    if ('' !== $live_plugin_name) {
+        return ['name' => $live_plugin_name, 'slug' => $slug, 'installed' => true];
+    }
+
+    $live_theme_name = cbdc_resolve_theme_name_from_slug_lc($slug);
+    if ('' !== $live_theme_name) {
+        return ['name' => $live_theme_name, 'slug' => $slug, 'installed' => true];
+    }
+
+    $tolerant = cbdc_resolve_display_name_from_slug_lc_tolerant($slug);
+    if (!empty($tolerant['name'])) {
+        return ['name' => $tolerant['name'], 'slug' => $tolerant['slug'], 'installed' => true];
+    }
+
+    return ['name' => $name, 'slug' => $slug, 'installed' => false];
 }
 
 function cbdc_guess_origin_details($needle, $type = 'table', $raw_value = '')
@@ -487,16 +645,6 @@ function cbdc_guess_origin_details($needle, $type = 'table', $raw_value = '')
         foreach ($candidates as $c) {
             if (!empty($c['exact']) && is_array($c['label'])) {
                 cbdc_collect_label_origins($c['label'], $origins_matched, $patterns_matched);
-            }
-        }
-
-        foreach ($patterns as $p => $label) {
-            if (!is_array($label)) {
-                continue;
-            }
-            $res = cbdc_pattern_match_score((string) $p, $needle_lc, (string) $needle);
-            if (null !== $res) {
-                cbdc_collect_label_origins($label, $origins_matched, $patterns_matched, (string) $p);
             }
         }
 
