@@ -349,6 +349,13 @@ return [
 'disco-' => 'Disco',
 'disco_' => 'Disco',
 
+// === Discount Rules for WooCommerce === *
+'advanced_woo_discount_rules_' => ['name' => 'Discount Rules for WooCommerce', 'slug' => 'woo-discount-rules'],
+'_awdr_' => ['name' => 'Discount Rules for WooCommerce', 'slug' => 'woo-discount-rules'],
+'awdr_' => ['name' => 'Discount Rules for WooCommerce', 'slug' => 'woo-discount-rules'],
+'awdr-' => ['name' => 'Discount Rules for WooCommerce', 'slug' => 'woo-discount-rules'],
+'wdr_' => ['name' => 'Discount Rules for WooCommerce', 'slug' => 'woo-discount-rules'],
+
 // === Divi ===
 'et_divi' => 'Divi',
 
@@ -358,17 +365,19 @@ return [
 // === Duplicator ===
 'duplicator' => ['name' => 'Duplicator', 'slug' => 'duplicator'],
 
-// === Dynamic Content for Elementor ===
-'dce_' => 'Dynamic Content for Elementor',
-'dynamic_content_for_elementor_' => 'Dynamic Content for Elementor',
+// === Dynamic Visibility for Elementor === *
+'dce_' => ['name' => 'Dynamic Visibility for Elementor', 'slug' => 'dynamic-visibility-for-elementor'],
+'dce-' => ['name' => 'Dynamic Visibility for Elementor', 'slug' => 'dynamic-visibility-for-elementor'],
+'dve_' => ['name' => 'Dynamic Visibility for Elementor', 'slug' => 'dynamic-visibility-for-elementor'],
+'dve-' => ['name' => 'Dynamic Visibility for Elementor', 'slug' => 'dynamic-visibility-for-elementor'],
 
-// === Easy Digital Downloads ===
+// === Easy Digital Downloads === *
 '_edd_' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 '_variable_pricing' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 '_visibility' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 'download' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
-'edd-' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 'edd_' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
+'edd-' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 'edds_' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 'widget_edd_' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 'wpdb_edd_' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
@@ -462,7 +471,7 @@ return [
 // === Freemius ===
 'freemius' => 'Freemius',
 'fs_' => 'Freemius',
-'fs_data_sync_blocksy-companion' => 'Freemius',
+'fs_data_sync_' => 'Freemius',
 
 // === GDPR Cookie Compliance ===
 'gdpr_cc_' => ['name' => 'GDPR Cookie Compliance', 'slug' => 'gdpr-cookie-compliance'],
@@ -512,6 +521,11 @@ return [
 
 // === HappyForms ===
 'happyforms_' => 'HappyForms',
+
+// === HappyFiles Pro ===
+'happyfiles' => 'HappyFiles Pro',
+'happyfiles_' => 'HappyFiles Pro',
+'happyfiles-' => 'HappyFiles Pro',
 
 // === Hostinger Tools ===
 'hostinger-' => 'Hostinger Tools',
@@ -647,37 +661,6 @@ return [
 // === MemberPress ===
 'memberpress_' => 'MemberPress',
 'mepr_' => 'MemberPress',
-
-// === Meta Box / Meta Box AIO ===
-'mb-' => [
-['name' => 'Meta Box', 'slug' => 'meta-box'],
-'Meta Box AIO',
-],
-'mb_' => [
-['name' => 'Meta Box', 'slug' => 'meta-box'],
-'Meta Box AIO',
-],
-'mbb_' => [
-['name' => 'Meta Box', 'slug' => 'meta-box'],
-'Meta Box AIO',
-],
-'meta-box' => [
-['name' => 'Meta Box', 'slug' => 'meta-box'],
-'Meta Box AIO',
-],
-'meta_box_' => [
-['name' => 'Meta Box', 'slug' => 'meta-box'],
-'Meta Box AIO',
-],
-'rwmb_' => [
-['name' => 'Meta Box', 'slug' => 'meta-box'],
-'Meta Box AIO',
-],
-
-// === Meta Box AIO ===
-'aioseo_activation_redirect' => 'Meta Box AIO',
-'optin_monster_api_activation_redirect_disabled' => 'Meta Box AIO',
-'wpforms_activation_redirect' => 'Meta Box AIO',
 
 // === MetaSlider Gallery ===
 '_ml_gallery_' => ['name' => 'MetaSlider Gallery', 'slug' => 'ml-slider'],
