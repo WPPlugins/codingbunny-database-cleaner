@@ -413,8 +413,10 @@ return [
 'events_manager_' => ['name' => 'Events Manager', 'slug' => 'events-manager'],
 
 // === EWWW Image Optimizer ===
-'ewww_image_optimizer' => 'EWWW Image Optimizer',
-'exactdn_' => 'EWWW Image Optimizer',
+'ewww_' => ['name' => 'EWWW Image Optimizer', 'slug' => 'ewww-image-optimizer'],
+'ewww-' => ['name' => 'EWWW Image Optimizer', 'slug' => 'ewww-image-optimizer'],
+'ewwwio_' => ['name' => 'EWWW Image Optimizer', 'slug' => 'ewww-image-optimizer'],
+'exactdn_' => ['name' => 'EWWW Image Optimizer', 'slug' => 'ewww-image-optimizer'],
 
 // === Featured Image from URL ===
 'fifu_' => 'Featured Image from URL',
@@ -472,6 +474,15 @@ return [
 'freemius' => 'Freemius',
 'fs_' => 'Freemius',
 'fs_data_sync_' => 'Freemius',
+	
+// === FV Player 8 ===
+'fv_' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
+'fv-' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
+'fvwpflowplayer' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
+'fvwpflowplayer_' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
+'fvwpflowplayer-' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
+'fvplayer_' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
+'fvplayer-' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
 
 // === GDPR Cookie Compliance ===
 'gdpr_cc_' => ['name' => 'GDPR Cookie Compliance', 'slug' => 'gdpr-cookie-compliance'],
@@ -1123,6 +1134,11 @@ return [
 
 // === Ultimate FAQ ===
 'ufaq_' => ['name' => 'Ultimate FAQ', 'slug' => 'ultimate-faqs'],
+	
+// === Ultimate Member ===
+'_um_' => ['name' => 'Ultimate Member', 'slug' => 'ultimate-member'],
+'um_' => ['name' => 'Ultimate Member', 'slug' => 'ultimate-member'],
+'__ultimatemember_' => ['name' => 'Ultimate Member', 'slug' => 'ultimate-member'],
 
 // === Under Construction ===
 'ucp_' => 'Under Construction',

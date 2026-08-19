@@ -3,12 +3,12 @@ Contributors: codingbunny
 Tags: database, clean, optimize, performance, schedule
 Requires at least: 6.2
 Requires PHP: 8.2
-Tested up to: 7.0
-Stable tag: 1.4.1
+Tested up to: 7.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Keep your WordPress database fast and efficient by identifying and removing orphaned or unnecessary data left behind by plugins, themes, and WordPress core.
+Keep your WordPress database fast and clean by removing orphaned data left behind by plugins, themes, and WordPress core.
 
 == Description ==
 
@@ -147,6 +147,10 @@ Yes. Results are paginated and optimized for performance. For very large databas
 PHP 8.2 or later.
 
 == Changelog ==
+
+= 1.4.2 – 08/19/2026 =
+* Improved: added recognition for additional plugins
+* Improved: compatibility with WordPress 7.1
 
 = 1.4.1 – 07/29/2026 =
 * Improved: added recognition for additional plugins

@@ -613,6 +613,10 @@ trait CBDC_Admin_Postmeta
 
     protected function is_postmeta_row_deletable(array $origins, array $row)
     {
+        $meta_key = isset($row['meta_key']) ? (string) $row['meta_key'] : '';
+        if ('' !== $meta_key && cbdc_is_force_deletable($meta_key, 'postmeta')) {
+            return true;
+        }
         if ($this->is_postmeta_row_orphaned($row)) {
             return true;
         }
