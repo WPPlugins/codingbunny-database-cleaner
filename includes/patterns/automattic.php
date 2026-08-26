@@ -95,6 +95,10 @@ defined('CBDC_AUTOMATTIC_SUITE') || define('CBDC_AUTOMATTIC_SUITE', [
 ]);
 
 return [
+    /** ================= Akismet ================= */
+    'akismet_' => ['name' => 'Akismet', 'slug' => 'akismet'],
+	'akismet-' => ['name' => 'Akismet', 'slug' => 'akismet'],
+	
     /** ================= Jetpack ================= */
     'jp_sync_' => ['name' => 'Jetpack', 'slug' => 'jetpack'],
     'jpp_' => ['name' => 'Jetpack', 'slug' => 'jetpack'],

@@ -36,6 +36,7 @@ return [
     'jet_appointments_' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
     'jet_appointment' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
     'jet_apb_' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+	'jet-apb-' => ['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
 
     /** ================= JetBlog ================= */
 
@@ -49,9 +50,18 @@ return [
 
     'jet-abaf' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
     'jet_apartment_' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
-    'jet-booking-' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
-    'jet-booking_' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
-    'jet_booking_' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
+    'jet-booking-' => [
+		['name' => 'JetBooking', 'slug' => 'jet-booking'],
+		['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+	],
+    'jet-booking_' => [
+		['name' => 'JetBooking', 'slug' => 'jet-booking'],
+		['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+	],
+    'jet_booking_' => [
+		['name' => 'JetBooking', 'slug' => 'jet-booking'],
+		['name' => 'Jet Appointments Booking', 'slug' => 'jet-appointments-booking'],
+	],
     'jet_bookings_' => ['name' => 'JetBooking', 'slug' => 'jet-booking'],
 
     /** ================= JetCompareWishlist ================= */
@@ -66,6 +76,7 @@ return [
 
     '_entry_type' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
     '_jet_engine_' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
+	'jet_engine_' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
     '_listing_data' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
     '_listing_type' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
     '_query_id' => ['name' => 'JetEngine', 'slug' => 'jet-engine'],
@@ -111,15 +122,18 @@ return [
     /** ================= JetSmartFilters ================= */
     'jsf_' => ['name' => 'JetSmartFilters', 'slug' => 'jet-smart-filters'],
     'jet_smart_filters_' => ['name' => 'JetSmartFilters', 'slug' => 'jet-smart-filters'],
+	'jet-smart-filters-' => ['name' => 'JetSmartFilters', 'slug' => 'jet-smart-filters'],
 
     /** ================= JetTabs ================= */
     'jet-tabs-' => ['name' => 'JetTabs', 'slug' => 'jet-tabs'],
 
     /** ================= JetThemeCore ================= */
     'jet_theme_core_' => ['name' => 'JetThemeCore', 'slug' => 'jet-theme-core'],
+	'jet_site_' => ['name' => 'JetThemeCore', 'slug' => 'jet-theme-core'],
 
     /** ================= JetTricks ================= */
-    'jet-apb-' => ['name' => 'JetTricks', 'slug' => 'jet-tricks'],
+    'jet_tricks_' => ['name' => 'JetTricks', 'slug' => 'jet-tricks'],
+	'jet-tricks-' => ['name' => 'JetTricks', 'slug' => 'jet-tricks'],
 
     /** ================= JetWooBuilder ================= */
     'jet-woo-builder-' => ['name' => 'JetWooBuilder', 'slug' => 'jet-woo-builder'],
