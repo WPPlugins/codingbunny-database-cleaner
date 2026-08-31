@@ -267,6 +267,11 @@ return [
 // === Checkout Field Editor for WooCommerce ===
 'thwcfd_' => 'Checkout Field Editor for WooCommerce',
 
+// === Checkout Files Upload for WooCommerce ===
+'alg_' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
+'alg-' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
+'wpw_cfu_' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
+
 // === Click To Chat ===
 'ht_ctc_' => 'Click To Chat',
 
@@ -288,8 +293,16 @@ return [
 'compressx_' => 'CompressX - AVIF & WebP Converter',
 
 // === Contact Form 7 ===
+'cf7_' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
 'wpcf7' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
 'wpcf7_' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'wpcf7-' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'_additional_settings' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'_form' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'_hash' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'_mail' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'_mail_2' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'_messages' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
 
 // === Contact Form CFDB7 ===
 'cfdb7_' => 'Contact Form CFDB7',
@@ -1155,7 +1168,13 @@ return [
 'updraftcentral_' => ['name' => 'UpdraftPlus', 'slug' => 'updraftplus'],
 
 // === User Role Editor ===
-'ure_' => 'User Role Editor',
+'ure' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
+'ure_' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
+'ure-' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
+'user-role-editor' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
+'user-role-editor_' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
+'user_roles' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
+'user_roles_' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
 
 // === Variation Images Gallery for WooCommerce ===
 '_rtwpvg_' => 'Variation Images Gallery for WooCommerce',
@@ -1190,6 +1209,12 @@ return [
 'Widgets for Amazon Reviews',
 'Widgets for Ebay Reviews',
 ],
+
+// === Ultra Addons for Contact Form 7 ===
+'uacf7_' => ['name' => 'Ultra Addons for Contact Form 7', 'slug' => 'ultimate-addons-for-contact-form-7'],
+'uacf7-' => ['name' => 'Ultra Addons for Contact Form 7', 'slug' => 'ultimate-addons-for-contact-form-7'],
+'uacf7dp_' => ['name' => 'Ultra Addons for Contact Form 7', 'slug' => 'ultimate-addons-for-contact-form-7'],
+'uacf7dp-' => ['name' => 'Ultra Addons for Contact Form 7', 'slug' => 'ultimate-addons-for-contact-form-7'],
 
 // === Wishlist Member ===
 'wishlistmember_' => 'Wishlist Member',
