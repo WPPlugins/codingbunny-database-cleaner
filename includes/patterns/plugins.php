@@ -862,6 +862,10 @@ return [
 // === Premium Backup WP ===
 'pbwp_' => 'Premium Backup WP',
 
+// === Presto Player ===
+'presto_' => ['name' => 'Presto Player', 'slug' => 'presto-player'],
+'presto-' => ['name' => 'Presto Player', 'slug' => 'presto-player'],
+
 // === Pretty Links ===
 'pretty-link_' => ['name' => 'Pretty Links', 'slug' => 'pretty-link'],
 'pretty_links_' => ['name' => 'Pretty Links', 'slug' => 'pretty-link'],

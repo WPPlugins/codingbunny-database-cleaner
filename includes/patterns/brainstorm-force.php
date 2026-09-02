@@ -120,6 +120,10 @@ return [
     'portal' => ['name' => 'SureDash', 'slug' => 'suredash'],
     'portal_settings' => ['name' => 'SureDash', 'slug' => 'suredash'],
     'suredash_' => ['name' => 'SureDash', 'slug' => 'suredash'],
+	
+    /** ================= SureMail ================= */
+    'suremails_' => ['name' => 'SureMail', 'slug' => 'suremails'],
+    'suremails-' => ['name' => 'SureMail', 'slug' => 'suremails'],	
 
     /** ================= SureMembers Core / SureMembers Pro ================= */
     '__suremembers_' => [
