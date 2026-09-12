@@ -85,9 +85,18 @@ return [
 'tadv-' => ['name' => 'Advanced Editor Tools', 'slug' => 'tinymce-advanced'],
 
 // === Advanced Shipment Tracking for WooCommerce === *
-'_ast_' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
-'ast_' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
-'ast-' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
+'_ast_' => [
+['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
+['name' => 'Astra', 'slug' => 'astra'],
+],
+'ast_' => [
+['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
+['name' => 'Astra', 'slug' => 'astra'],
+],
+'ast-' => [
+['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
+['name' => 'Astra', 'slug' => 'astra'],
+],
 'tracking_info_settings' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
 'woo_shippment_' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
 
@@ -99,6 +108,11 @@ return [
 // === AffiliateWP === *
 'affiliatewp_' => ['name' => 'AffiliateWP', 'slug' => 'affiliatewp-woocommerce-redirect-affiliates'],
 'affwp_' => ['name' => 'AffiliateWP', 'slug' => 'affiliatewp-woocommerce-redirect-affiliates'],
+
+// === AI === *
+'ai-' => ['name' => 'AI', 'slug' => 'ai'],
+'ai_' => ['name' => 'AI', 'slug' => 'ai'],
+'wpai_' => ['name' => 'AI', 'slug' => 'ai'],
 
 // === AI Agent by SiteGround === *
 'sg_ai_' => ['name' => 'AI Agent by SiteGround', 'slug' => 'sg-ai-studio'],
@@ -113,6 +127,7 @@ return [
 
 // === All in One SEO === *
 '_aioseo_' => ['name' => 'All in One SEO', 'slug' => 'all-in-one-seo-pack'],
+'_aioseo-' => ['name' => 'All in One SEO', 'slug' => 'all-in-one-seo-pack'],
 'aioseo_' => ['name' => 'All in One SEO', 'slug' => 'all-in-one-seo-pack'],
 'aioseo-' => ['name' => 'All in One SEO', 'slug' => 'all-in-one-seo-pack'],
 
@@ -1113,6 +1128,9 @@ return [
 // === Tawk.to Live Chat ===
 'tawkto-' => 'Tawk.to Live Chat',
 'tawkto_' => 'Tawk.to Live Chat',
+
+// === Termageddon: Cookie Consent & Privacy Compliance === *
+'termageddon_' => ['name' => 'Termageddon: Cookie Consent & Privacy Compliance', 'slug' => 'termageddon-usercentrics'],
 
 // === The Events Calendar ===
 'tribe_' => ['name' => 'The Events Calendar', 'slug' => 'the-events-calendar'],

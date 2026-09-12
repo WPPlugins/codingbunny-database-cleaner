@@ -42,10 +42,34 @@ defined('CBDC_BRAINSTORMFORCE_SUITE') || define('CBDC_BRAINSTORMFORCE_SUITE', [
 
 return [
     /** ================= Astra Theme ================= */
-    'allowed_astra_' => ['name' => 'Astra', 'slug' => 'astra'],
-	'astra-' => ['name' => 'Astra', 'slug' => 'astra'],
-	'astra-settings' => ['name' => 'Astra', 'slug' => 'astra'],
-	'astra_' => ['name' => 'Astra', 'slug' => 'astra'],
+    '_astra_' => [
+        ['name' => 'Astra', 'slug' => 'astra'],
+        ['name' => 'Astra Pro', 'slug' => 'astra-addon'],
+    ],
+	'_astra-' => [
+        ['name' => 'Astra', 'slug' => 'astra'],
+        ['name' => 'Astra Pro', 'slug' => 'astra-addon'],
+    ],
+	'-astra' => [
+        ['name' => 'Astra', 'slug' => 'astra'],
+        ['name' => 'Astra Pro', 'slug' => 'astra-addon'],
+    ],
+    'allowed_astra_' => [
+        ['name' => 'Astra', 'slug' => 'astra'],
+        ['name' => 'Astra Pro', 'slug' => 'astra-addon'],
+    ],
+	'astra-settings' => [
+        ['name' => 'Astra', 'slug' => 'astra'],
+        ['name' => 'Astra Pro', 'slug' => 'astra-addon'],
+    ],
+	'astra_' => [
+        ['name' => 'Astra', 'slug' => 'astra'],
+        ['name' => 'Astra Pro', 'slug' => 'astra-addon'],
+    ],
+	'astra-' => [
+        ['name' => 'Astra', 'slug' => 'astra'],
+        ['name' => 'Astra Pro', 'slug' => 'astra-addon'],
+    ],
 	'theme_mods_astra' => ['name' => 'Astra', 'slug' => 'astra'],
 	
     /** ================= Cart Abandonment Recovery for WooCommerce ================= */
@@ -61,6 +85,8 @@ return [
     'convertpro_' => ['name' => 'Convert Pro', 'slug' => 'convert-pro'],
 
     /** ================= Spectra Blocks / Spectra Legacy / ZIP AI ================= */
+	'__spectra_pro_' => 'Spectra Legacy Pro',
+	
     '__spectra_blocks_' => ['name' => 'Spectra Blocks', 'slug' => 'spectra-blocks'],
     '__uagb_' => [
         ['name' => 'Spectra Blocks', 'slug' => 'spectra-blocks'],
