@@ -1,9 +1,60 @@
 (function () {
     "use strict";
 
-    var i18n = window.cbdcData && window.cbdcData.noResultsFound ? window.cbdcData : { noResultsFound: "No results found.", autoloadUpdated: "Autoload updated" };
+    var BULK_GROUPS = [
+        "cron",
+        "transient",
+        "posttype",
+        "posts",
+        "comments",
+        "termmeta",
+        "commentmeta",
+        "usermeta",
+        "postmeta",
+        "options",
+        "term-relationships",
+        "tr",
+        "oembed",
+        "as",
+        "logs"
+    ];
 
-    var BULK_GROUPS = ["cron", "transient", "posttype", "posts", "comments", "termmeta", "commentmeta", "usermeta", "postmeta", "options", "tr", "oembed", "as", "logs"];
+    var ITEM_PREFIX = "cbdc-bulk-check-item-";
+    var ALL_PREFIX = "cbdc-bulk-check-all-";
+    var SEARCH_DELAY = 500;
+
+    var DEFAULT_STRINGS = {
+        autoloadUpdated: "Autoload updated",
+        noResultsFound: "No results found.",
+        autoCleanSaveError: "The auto clean schedule could not be saved."
+    };
+
+    function bag(name) {
+        var value = window[name];
+
+        return value && "object" === typeof value ? value : {};
+    }
+
+    function t(key) {
+        var sources = [bag("cbdcData"), bag("cbdcAutoClean"), bag("cbdcStrings")];
+        var i;
+
+        for (i = 0; i < sources.length; i++) {
+            if ("string" === typeof sources[i][key] && "" !== sources[i][key]) {
+                return sources[i][key];
+            }
+        }
+
+        return Object.prototype.hasOwnProperty.call(DEFAULT_STRINGS, key) ? DEFAULT_STRINGS[key] : key;
+    }
+
+    function onReady(fn) {
+        if ("loading" !== document.readyState) {
+            fn();
+        } else {
+            document.addEventListener("DOMContentLoaded", fn);
+        }
+    }
 
     function removeElement(el) {
         if (el && el.parentNode) {
@@ -11,310 +62,476 @@
         }
     }
 
-    function onAutoloadSelectChange(e) {
-        if (e.target && e.target.classList.contains("cbdc-autoload-select") && e.target.form) {
-            e.target.form.submit();
+    function buildUrl(base, params) {
+        var url;
+        var key;
+        var value;
+
+        try {
+            url = new URL(base, window.location.href);
+        } catch (error) {
+            return "";
         }
+
+        for (key in params) {
+            if (!Object.prototype.hasOwnProperty.call(params, key)) {
+                continue;
+            }
+
+            value = params[key];
+
+            if (null === value || "undefined" === typeof value || "" === value) {
+                url.searchParams.delete(key);
+            } else {
+                url.searchParams.set(key, String(value));
+            }
+        }
+
+        return url.href;
     }
 
-    function initClientSearch() {
-        var searchInput = document.getElementById("cbdc-search-input");
-        if (!searchInput) {
+    function navigate(href) {
+        if ("" === href || href === window.location.href) {
             return;
         }
 
-        var timer = null;
+        window.location.href = href;
+    }
 
-        searchInput.addEventListener("input", function () {
-            clearTimeout(timer);
-            timer = setTimeout(function () {
-                var term = searchInput.value;
-                var statusSelect = document.getElementById("cbdc-as-status-filter");
-                var base = statusSelect ? statusSelect.getAttribute("data-redirect-base") : null;
+    function filterParams(select) {
+        var params = { paged: 1 };
 
-                if (!base) {
-                    return;
+        if (!select) {
+            return params;
+        }
+
+        params[select.getAttribute("data-param") || "status"] = select.value;
+
+        return params;
+    }
+
+    function groupFromClassList(classList) {
+        var i;
+        var name;
+
+        if (!classList) {
+            return "";
+        }
+
+        for (i = 0; i < classList.length; i++) {
+            name = classList[i];
+
+            if (0 === name.indexOf(ITEM_PREFIX)) {
+                name = name.slice(ITEM_PREFIX.length);
+
+                if (-1 !== BULK_GROUPS.indexOf(name)) {
+                    return name;
+                }
+            }
+        }
+
+        return "";
+    }
+
+    function refreshBulkGroup(group) {
+        var items = document.querySelectorAll("." + ITEM_PREFIX + group);
+        var total = items.length;
+        var checked = 0;
+        var button = document.getElementById("cbdc-bulk-delete-selected-" + group);
+        var counter = document.getElementById("cbdc-bulk-selected-" + group + "-count");
+        var checkAll = document.getElementById(ALL_PREFIX + group);
+        var i;
+
+        for (i = 0; i < total; i++) {
+            if (items[i].checked) {
+                checked++;
+            }
+        }
+
+        if (button) {
+            button.disabled = 0 === checked;
+        }
+
+        if (counter) {
+            counter.textContent = checked > 0 ? "(" + checked + ")" : "";
+            counter.style.display = checked > 0 ? "" : "none";
+        }
+
+        if (checkAll) {
+            checkAll.checked = total > 0 && checked === total;
+            checkAll.indeterminate = checked > 0 && checked < total;
+        }
+
+        return checked;
+    }
+
+    function toggleBulkGroup(group, state) {
+        var items = document.querySelectorAll("." + ITEM_PREFIX + group);
+        var i;
+
+        for (i = 0; i < items.length; i++) {
+            if (!items[i].disabled) {
+                items[i].checked = state;
+            }
+        }
+
+        refreshBulkGroup(group);
+    }
+
+    function initBulkCheckboxes() {
+        document.addEventListener("change", function (event) {
+            var target = event.target;
+            var group;
+
+            if (!target || "checkbox" !== target.type) {
+                return;
+            }
+
+            if (target.id && 0 === target.id.indexOf(ALL_PREFIX)) {
+                group = target.id.slice(ALL_PREFIX.length);
+
+                if (-1 !== BULK_GROUPS.indexOf(group)) {
+                    toggleBulkGroup(group, target.checked);
                 }
 
-                var url = base.replace(/([?&])cbdc_search=[^&]*/g, "").replace(/([?&])paged=[^&]*/g, "");
-                var separator = url.indexOf("?") !== -1 ? "&" : "?";
-                url = url + separator + "paged=1";
+                return;
+            }
 
-                if (term !== "") {
-                    url = url + "&cbdc_search=" + encodeURIComponent(term);
-                }
+            group = groupFromClassList(target.classList);
 
-                window.location.href = url;
-            }, 500);
+            if ("" !== group) {
+                refreshBulkGroup(group);
+            }
+        });
+
+        BULK_GROUPS.forEach(function (group) {
+            if (document.querySelector("." + ITEM_PREFIX + group)) {
+                refreshBulkGroup(group);
+            }
         });
     }
 
-    function initLogSearch() {
-        var searchInput = document.getElementById("cbdc-log-search-input");
-        if (!searchInput) {
+    function initFilterSelect(selectId) {
+        var select = document.getElementById(selectId);
+
+        if (!select) {
             return;
         }
 
+        select.addEventListener("change", function () {
+            var base = select.getAttribute("data-redirect-base");
+
+            if (!base) {
+                return;
+            }
+
+            navigate(buildUrl(base, filterParams(select)));
+        });
+    }
+
+    function initSearchInput(inputId, selectId) {
+        var input = document.getElementById(inputId);
+
+        if (!input) {
+            return;
+        }
+
+        var initial = input.value;
         var timer = null;
 
-        searchInput.addEventListener("input", function () {
-            clearTimeout(timer);
-            timer = setTimeout(function () {
-                var term = searchInput.value;
-                var logTypeSelect = document.getElementById("cbdc-as-log-type-filter");
-                var base = logTypeSelect ? logTypeSelect.getAttribute("data-redirect-base") : null;
+        function run() {
+            var select = document.getElementById(selectId);
+            var base = select ? select.getAttribute("data-redirect-base") : null;
 
-                if (!base) {
-                    return;
-                }
+            if (!base) {
+                return;
+            }
 
-                var url = base.replace(/([?&])cbdc_search=[^&]*/g, "").replace(/([?&])paged=[^&]*/g, "");
-                var separator = url.indexOf("?") !== -1 ? "&" : "?";
-                url = url + separator + "paged=1";
+            var params = filterParams(select);
 
-                if (term !== "") {
-                    url = url + "&cbdc_search=" + encodeURIComponent(term);
-                }
+            params.cbdc_search = input.value.trim();
 
-                window.location.href = url;
-            }, 500);
+            navigate(buildUrl(base, params));
+        }
+
+        input.addEventListener("input", function () {
+            window.clearTimeout(timer);
+
+            if (input.value === initial) {
+                return;
+            }
+
+            timer = window.setTimeout(run, SEARCH_DELAY);
         });
+
+        input.addEventListener("keydown", function (event) {
+            if ("Enter" !== event.key) {
+                return;
+            }
+
+            event.preventDefault();
+            window.clearTimeout(timer);
+            run();
+        });
+
+        window.addEventListener("beforeunload", function () {
+            window.clearTimeout(timer);
+        });
+    }
+
+    function collapseNotice(el) {
+        el.style.transition = "opacity 0.2s";
+        el.style.opacity = "0";
+
+        window.setTimeout(function () {
+            el.style.transition = "max-height 0.2s, margin 0.2s, padding 0.2s";
+            el.style.overflow = "hidden";
+            el.style.maxHeight = "0";
+            el.style.marginTop = "0";
+            el.style.marginBottom = "0";
+            el.style.paddingTop = "0";
+            el.style.paddingBottom = "0";
+
+            window.setTimeout(function () {
+                removeElement(el);
+            }, 200);
+        }, 200);
     }
 
     function dismissAutoloadNotices() {
-        setTimeout(function () {
-            document.querySelectorAll(".notice").forEach(function (el) {
-                if (el.textContent.indexOf(i18n.autoloadUpdated) === -1) {
-                    return;
-                }
+        var needle = t("autoloadUpdated");
+        var notices = document.querySelectorAll(".notice");
+        var queue = [];
+        var i;
+        var notice;
+        var delay;
 
-                el.style.transition = "opacity 0.2s";
-                el.style.opacity = "0";
+        for (i = 0; i < notices.length; i++) {
+            notice = notices[i];
+            delay = parseInt(notice.getAttribute("data-cbdc-autodismiss") || "0", 10);
 
-                setTimeout(function () {
-                    el.style.transition = "max-height 0.2s, margin 0.2s, padding 0.2s";
-                    el.style.overflow = "hidden";
-                    el.style.maxHeight = "0";
-                    el.style.marginTop = "0";
-                    el.style.marginBottom = "0";
-                    el.style.paddingTop = "0";
-                    el.style.paddingBottom = "0";
+            if (delay > 0) {
+                queue.push({ el: notice, delay: delay });
+                continue;
+            }
 
-                    setTimeout(function () {
-                        removeElement(el);
-                    }, 200);
-                }, 200);
-            });
-        }, 2000);
-    }
-
-    function updateBulkButtonState(group) {
-        var itemClass = ".cbdc-bulk-check-item-" + group;
-        var bulkButton = document.getElementById("cbdc-bulk-delete-selected-" + group);
-        var countSpan = document.getElementById("cbdc-bulk-selected-" + group + "-count");
-        var checkboxes = Array.from(document.querySelectorAll(itemClass));
-        var checkedCount = checkboxes.filter(function (cb) {
-            return cb.checked;
-        }).length;
-
-        if (bulkButton) {
-            bulkButton.disabled = checkedCount === 0;
+            if ("" !== needle && -1 !== notice.textContent.indexOf(needle)) {
+                queue.push({ el: notice, delay: 2000 });
+            }
         }
 
-        if (countSpan) {
-            countSpan.textContent = checkedCount > 0 ? "(" + checkedCount + ")" : "";
-            countSpan.style.display = checkedCount > 0 ? "" : "none";
-        }
-    }
-
-    function setupBulkCheckboxes(group) {
-        var checkAll = document.getElementById("cbdc-bulk-check-all-" + group);
-        var itemClass = ".cbdc-bulk-check-item-" + group;
-
-        if (checkAll) {
-            checkAll.addEventListener("change", function () {
-                document.querySelectorAll(itemClass).forEach(function (box) {
-                    box.checked = checkAll.checked;
-                });
-                updateBulkButtonState(group);
-            });
-        }
-
-        document.querySelectorAll(itemClass).forEach(function (box) {
-            box.addEventListener("change", function () {
-                if (checkAll) {
-                    var all = Array.from(document.querySelectorAll(itemClass));
-                    checkAll.checked =
-                        box.checked &&
-                        all.every(function (b) {
-                            return b.checked;
-                        });
-                }
-                updateBulkButtonState(group);
-            });
+        queue.forEach(function (entry) {
+            window.setTimeout(function () {
+                collapseNotice(entry.el);
+            }, entry.delay);
         });
-
-        updateBulkButtonState(group);
     }
 
-    function initTablesCheckboxes() {
+    function initLegacyAutoloadSelect() {
+        document.addEventListener("change", function (event) {
+            var target = event.target;
+
+            if (!target || !target.classList || !target.classList.contains("cbdc-autoload-select")) {
+                return;
+            }
+
+            if (target.form) {
+                target.form.submit();
+            }
+        });
+    }
+
+    function initLegacyTablesCheckboxes() {
         var checkAll = document.getElementById("cbdc-bulk-check-all-tables");
+
         if (!checkAll) {
             return;
         }
 
-        function updateTablesBulkButtons() {
-            var deletable   = document.querySelectorAll(".cbdc-bulk-check-item-tables-delete:checked").length;
-            var optimizable = document.querySelectorAll(".cbdc-bulk-check-item-tables-optimize:checked").length;
+        var items = ".cbdc-bulk-check-item-tables";
+        var groups = [
+            { suffix: "delete", cls: ".cbdc-bulk-check-item-tables-delete", button: "cbdc-bulk-delete-selected-tables", counter: "cbdc-bulk-selected-tables-count" },
+            { suffix: "optimize", cls: ".cbdc-bulk-check-item-tables-optimize", button: "cbdc-bulk-optimize-selected-tables", counter: "cbdc-bulk-selected-tables-optimize-count" }
+        ];
 
-            var btnDelete     = document.getElementById("cbdc-bulk-delete-selected-tables");
-            var btnOptimize   = document.getElementById("cbdc-bulk-optimize-selected-tables");
-            var countDelete   = document.getElementById("cbdc-bulk-selected-tables-count");
-            var countOptimize = document.getElementById("cbdc-bulk-selected-tables-optimize-count");
+        function refresh() {
+            groups.forEach(function (group) {
+                var total = document.querySelectorAll(group.cls + ":checked").length;
+                var button = document.getElementById(group.button);
+                var counter = document.getElementById(group.counter);
 
-            if (btnDelete) btnDelete.disabled = deletable === 0;
-            if (countDelete) {
-                countDelete.textContent = deletable > 0 ? "(" + deletable + ")" : "";
-                countDelete.style.display = deletable > 0 ? "" : "none";
-            }
+                if (button) {
+                    button.disabled = 0 === total;
+                }
 
-            if (btnOptimize) btnOptimize.disabled = optimizable === 0;
-            if (countOptimize) {
-                countOptimize.textContent = optimizable > 0 ? "(" + optimizable + ")" : "";
-                countOptimize.style.display = optimizable > 0 ? "" : "none";
-            }
+                if (counter) {
+                    counter.textContent = total > 0 ? "(" + total + ")" : "";
+                    counter.style.display = total > 0 ? "" : "none";
+                }
+            });
+
+            var all = document.querySelectorAll(items);
+            var checked = document.querySelectorAll(items + ":checked").length;
+
+            checkAll.checked = all.length > 0 && checked === all.length;
+            checkAll.indeterminate = checked > 0 && checked < all.length;
         }
 
         checkAll.addEventListener("change", function () {
-            document.querySelectorAll(".cbdc-bulk-check-item-tables").forEach(function (cb) {
-                cb.checked = checkAll.checked;
-            });
-            updateTablesBulkButtons();
+            var all = document.querySelectorAll(items);
+            var i;
+
+            for (i = 0; i < all.length; i++) {
+                all[i].checked = checkAll.checked;
+            }
+
+            refresh();
         });
 
-        document.querySelectorAll(".cbdc-bulk-check-item-tables").forEach(function (cb) {
-            cb.addEventListener("change", function () {
-                var all = Array.from(document.querySelectorAll(".cbdc-bulk-check-item-tables"));
-                checkAll.checked = all.length > 0 && all.every(function (b) { return b.checked; });
-                updateTablesBulkButtons();
-            });
+        document.addEventListener("change", function (event) {
+            var target = event.target;
+
+            if (target && target.classList && target.classList.contains("cbdc-bulk-check-item-tables")) {
+                refresh();
+            }
         });
 
         var optimizeForm = document.getElementById("cbdc-form-tables-optimize-bulk");
+
         if (optimizeForm) {
             optimizeForm.addEventListener("submit", function () {
-                optimizeForm.querySelectorAll("input[name='items[]']").forEach(function (el) {
-                    removeElement(el);
-                });
-                document.querySelectorAll(".cbdc-bulk-check-item-tables-optimize:checked").forEach(function (cb) {
-                    var hidden = document.createElement("input");
+                var stale = optimizeForm.querySelectorAll("input[name='items[]']");
+                var selected = document.querySelectorAll(".cbdc-bulk-check-item-tables-optimize:checked");
+                var i;
+                var hidden;
+
+                for (i = 0; i < stale.length; i++) {
+                    removeElement(stale[i]);
+                }
+
+                for (i = 0; i < selected.length; i++) {
+                    hidden = document.createElement("input");
                     hidden.type = "hidden";
                     hidden.name = "items[]";
-                    hidden.value = cb.value;
+                    hidden.value = selected[i].value;
                     optimizeForm.appendChild(hidden);
-                });
-            });
-        }
-
-        updateTablesBulkButtons();
-    }
-
-    function initEnhancedCleanupConfirm() {
-        document.querySelectorAll(".cbdc-enhanced-cleanup-form").forEach(function (form) {
-            form.addEventListener("submit", function (e) {
-                var msg = form.getAttribute("data-confirm");
-                if (msg && !window.confirm(msg)) {
-                    e.preventDefault();
                 }
             });
-        });
-    }
-
-    function initAsStatusFilter() {
-        var select = document.getElementById("cbdc-as-status-filter");
-        if (!select) {
-            return;
         }
 
-        select.addEventListener("change", function () {
-            var base = select.getAttribute("data-redirect-base");
-            if (!base) {
-                return;
-            }
-            var separator = base.indexOf("?") !== -1 ? "&" : "?";
-            window.location.href = base + separator + "status=" + encodeURIComponent(select.value);
-        });
+        refresh();
     }
 
-    function initAsLogTypeFilter() {
-        var select = document.getElementById("cbdc-as-log-type-filter");
-        if (!select) {
-            return;
+    function initLegacyEnhancedCleanupConfirm() {
+        var forms = document.querySelectorAll(".cbdc-enhanced-cleanup-form");
+        var i;
+
+        for (i = 0; i < forms.length; i++) {
+            (function (form) {
+                form.addEventListener("submit", function (event) {
+                    var message = form.getAttribute("data-confirm");
+
+                    if (message && !window.confirm(message)) {
+                        event.preventDefault();
+                    }
+                });
+            })(forms[i]);
+        }
+    }
+
+    function autoCleanConfirm(select, schedule) {
+        var config = bag("cbdcAutoClean");
+        var message;
+
+        if ("off" === schedule) {
+            message = config.confirmOff || "";
+        } else {
+            message = config.confirmOn || "";
+
+            if ("" !== message) {
+                message = message.replace("{schedule}", select.options[select.selectedIndex].text);
+            }
         }
 
-        select.addEventListener("change", function () {
-            var base = select.getAttribute("data-redirect-base");
-            if (!base) {
-                return;
-            }
-            var separator = base.indexOf("?") !== -1 ? "&" : "?";
-            window.location.href = base + separator + "log_type=" + encodeURIComponent(select.value);
-        });
+        return "" === message || window.confirm(message);
     }
 
     function initAutoClean() {
-        document.addEventListener("change", function (e) {
-            var select = e.target;
-            if (!select.classList.contains("cbdc-auto-clean-select")) {
+        document.addEventListener("change", function (event) {
+            var select = event.target;
+
+            if (!select || !select.classList || !select.classList.contains("cbdc-auto-clean-select")) {
                 return;
             }
 
+            var config = bag("cbdcAutoClean");
+            var ajaxUrl = config.ajaxUrl || window.ajaxurl || "";
             var schedule = select.value;
             var previous = select.dataset.cbdcPreviousValue || schedule;
 
-            if (schedule === "off") {
-                if (!window.confirm(cbdcAutoClean.confirmOff)) {
-                    select.value = previous;
-                    return;
-                }
-            } else {
-                var msg = cbdcAutoClean.confirmOn.replace("{schedule}", select.options[select.selectedIndex].text);
-                if (!window.confirm(msg)) {
-                    select.value = previous;
-                    return;
-                }
+            if (!autoCleanConfirm(select, schedule)) {
+                select.value = previous;
+                return;
             }
 
-            select.dataset.cbdcPreviousValue = schedule;
+            if ("" === ajaxUrl || "undefined" === typeof window.fetch) {
+                select.value = previous;
+                window.alert(t("autoCleanSaveError"));
+                return;
+            }
 
             var body = new URLSearchParams();
-            body.append("action",    "cbdc_auto_clean_set_schedule");
-            body.append("nonce",     select.dataset.cbdcAutoCleanNonce);
-            body.append("meta_type", select.dataset.cbdcAutoCleanType);
-            body.append("schedule",  schedule);
 
-            fetch(cbdcAutoClean.ajaxUrl, {
-                method:      "POST",
-                credentials: "same-origin",
-                headers:     { "Content-Type": "application/x-www-form-urlencoded" },
-                body:        body.toString(),
-            }).catch(function () {});
+            body.append("action", "cbdc_auto_clean_set_schedule");
+            body.append("nonce", select.dataset.cbdcAutoCleanNonce || "");
+            body.append("meta_type", select.dataset.cbdcAutoCleanType || "");
+            body.append("schedule", schedule);
+
+            select.disabled = true;
+
+            window
+                .fetch(ajaxUrl, {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: body.toString()
+                })
+                .then(function (response) {
+                    return response.json().catch(function () {
+                        return null;
+                    });
+                })
+                .then(function (payload) {
+                    if (!payload || true !== payload.success) {
+                        throw new Error(payload && payload.data && payload.data.message ? payload.data.message : "");
+                    }
+
+                    var saved = payload.data && payload.data.schedule ? String(payload.data.schedule) : schedule;
+
+                    select.value = saved;
+                    select.dataset.cbdcPreviousValue = saved;
+                })
+                .catch(function (error) {
+                    select.value = previous;
+                    select.dataset.cbdcPreviousValue = previous;
+                    window.alert(error && error.message ? error.message : t("autoCleanSaveError"));
+                })
+                .then(function () {
+                    select.disabled = false;
+                });
         });
     }
 
-    document.addEventListener("DOMContentLoaded", function () {
-        document.addEventListener("change", onAutoloadSelectChange);
-
-        initClientSearch();
-        initLogSearch();
+    onReady(function () {
+        initBulkCheckboxes();
+        initFilterSelect("cbdc-as-status-filter");
+        initFilterSelect("cbdc-as-log-type-filter");
+        initSearchInput("cbdc-search-input", "cbdc-as-status-filter");
+        initSearchInput("cbdc-log-search-input", "cbdc-as-log-type-filter");
         dismissAutoloadNotices();
-        initEnhancedCleanupConfirm();
-        initAsStatusFilter();
-        initAsLogTypeFilter();
+        initLegacyAutoloadSelect();
+        initLegacyEnhancedCleanupConfirm();
+        initLegacyTablesCheckboxes();
         initAutoClean();
-
-        BULK_GROUPS.forEach(setupBulkCheckboxes);
-        initTablesCheckboxes();
     });
-
 })();

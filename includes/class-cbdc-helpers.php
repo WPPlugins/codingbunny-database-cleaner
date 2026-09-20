@@ -3,8 +3,30 @@ if (!defined('ABSPATH')) {
     exit();
 }
 
+if (!defined('CBDC_STATE_CACHE_GROUP')) {
+    define('CBDC_STATE_CACHE_GROUP', 'cbdc');
+}
+
+if (!defined('CBDC_ANALYZE_LOCK_OPTION')) {
+    define('CBDC_ANALYZE_LOCK_OPTION', 'cbdc_analyze_tables_last_run');
+}
+
+if (!defined('CBDC_ANALYZE_DEFAULT_INTERVAL')) {
+    define('CBDC_ANALYZE_DEFAULT_INTERVAL', 43200);
+}
+
+if (!defined('CBDC_SUMMARY_TRANSIENT')) {
+    define('CBDC_SUMMARY_TRANSIENT', 'cbdc_cleanup_summary_v2');
+}
+
+if (!defined('CBDC_INSIGHT_TRANSIENT')) {
+    define('CBDC_INSIGHT_TRANSIENT', 'cbdc_insight_cache_v2');
+}
+
 trait CBDC_Admin_Helpers
 {
+    private static $cbdc_state_cache = [];
+
     private function get_tab_meta_key_map()
     {
         return [
@@ -17,6 +39,7 @@ trait CBDC_Admin_Helpers
             'transients' => self::META_TRANSIENTS_STATE,
             'cron' => self::META_CRON_STATE,
             'action-scheduler' => self::META_ACTION_SCHEDULER_STATE,
+            'action-scheduler-logs' => self::META_ACTION_SCHEDULER_LOGS_STATE,
             'posttypes' => self::META_POSTTYPES_STATE,
             'posts' => self::META_POSTS_STATE,
             'comments' => self::META_COMMENTS_STATE,
@@ -37,6 +60,7 @@ trait CBDC_Admin_Helpers
             'transients' => ['orderby' => 'expiry', 'order' => 'asc', 'paged' => 1],
             'cron' => ['orderby' => 'timestamp', 'order' => 'asc', 'paged' => 1],
             'action-scheduler' => ['orderby' => 'date', 'order' => 'asc', 'paged' => 1],
+            'action-scheduler-logs' => ['orderby' => 'log_id', 'order' => 'desc', 'paged' => 1],
             'posttypes' => ['orderby' => 'total', 'order' => 'desc', 'paged' => 1],
             'posts' => ['orderby' => 'post_id', 'order' => 'desc', 'paged' => 1],
             'comments' => ['orderby' => 'comment_id', 'order' => 'desc', 'paged' => 1],
@@ -45,25 +69,41 @@ trait CBDC_Admin_Helpers
         ];
     }
 
+    private function normalize_persisted_state($state, array $default)
+    {
+        if (!is_array($state)) {
+            $state = [];
+        }
+
+        $state = array_merge($default, $state);
+
+        $orderby = isset($state['orderby']) ? sanitize_key((string) $state['orderby']) : '';
+        $order = isset($state['order']) ? strtolower(sanitize_key((string) $state['order'])) : '';
+
+        return [
+            'orderby' => '' !== $orderby ? $orderby : (string) $default['orderby'],
+            'order' => in_array($order, ['asc', 'desc'], true) ? $order : (string) $default['order'],
+            'paged' => max(1, absint(isset($state['paged']) ? $state['paged'] : 1)),
+        ];
+    }
+
     protected function get_persisted_state($tab)
     {
+        $tab = (string) $tab;
         $defaults = $this->get_tab_state_defaults();
         $default = isset($defaults[$tab]) ? $defaults[$tab] : $defaults['tables'];
 
         $meta_keys = $this->get_tab_meta_key_map();
         $key = isset($meta_keys[$tab]) ? $meta_keys[$tab] : self::META_TABLES_STATE;
-        $meta = get_user_meta(get_current_user_id(), $key, true);
 
-        if (!is_array($meta)) {
-            return $default;
+        if (isset(self::$cbdc_state_cache[$key])) {
+            return self::$cbdc_state_cache[$key];
         }
 
-        $state = array_merge($default, $meta);
-        $state['orderby'] = sanitize_text_field((string) $state['orderby']);
-        $state['order'] = sanitize_text_field((string) $state['order']);
-        $state['paged'] = max(1, absint($state['paged']));
+        $meta = get_user_meta(get_current_user_id(), $key, true);
+        self::$cbdc_state_cache[$key] = $this->normalize_persisted_state($meta, $default);
 
-        return $state;
+        return self::$cbdc_state_cache[$key];
     }
 
     protected function set_persisted_state($tab, $state)
@@ -72,20 +112,36 @@ trait CBDC_Admin_Helpers
             return;
         }
 
+        $tab = (string) $tab;
+        $defaults = $this->get_tab_state_defaults();
+        $default = isset($defaults[$tab]) ? $defaults[$tab] : $defaults['tables'];
+
         $meta_keys = $this->get_tab_meta_key_map();
         $key = isset($meta_keys[$tab]) ? $meta_keys[$tab] : self::META_TABLES_STATE;
 
-        update_user_meta(get_current_user_id(), $key, [
-            'orderby' => isset($state['orderby']) ? sanitize_text_field((string) $state['orderby']) : '',
-            'order' => isset($state['order']) ? sanitize_text_field((string) $state['order']) : '',
-            'paged' => isset($state['paged']) ? max(1, absint($state['paged'])) : 1,
-        ]);
+        $normalized = $this->normalize_persisted_state($state, $default);
+        $current = $this->get_persisted_state($tab);
+
+        if ($current === $normalized) {
+            return;
+        }
+
+        $user_id = get_current_user_id();
+
+        if ($user_id > 0) {
+            update_user_meta($user_id, $key, $normalized);
+        }
+
+        self::$cbdc_state_cache[$key] = $normalized;
     }
 
     protected function flush_all_caches()
     {
         wp_cache_delete('cbdc_cleanup_summary', 'transient');
         wp_cache_delete('cbdc_cleanup_summary_by_tab', 'transient');
+
+        delete_site_transient(CBDC_SUMMARY_TRANSIENT);
+        delete_site_transient(CBDC_INSIGHT_TRANSIENT);
 
         $flush_functions = [
             'cbdc_flush_tables_cache',
@@ -97,6 +153,7 @@ trait CBDC_Admin_Helpers
             'cbdc_flush_commentmeta_cache',
             'cbdc_flush_cron_cache',
             'cbdc_flush_as_cache',
+            'cbdc_flush_as_log_cache',
             'cbdc_flush_posttypes_cache',
             'cbdc_flush_posts_cache',
             'cbdc_flush_comments_cache',
@@ -110,6 +167,10 @@ trait CBDC_Admin_Helpers
             }
         }
 
+        if (function_exists('wp_cache_supports') && wp_cache_supports('flush_group')) {
+            wp_cache_flush_group(CBDC_STATE_CACHE_GROUP);
+        }
+
         if ((bool) apply_filters('cbdc_run_analyze_after_flush', true)) {
             $this->run_analyze_tables();
         }
@@ -117,32 +178,58 @@ trait CBDC_Admin_Helpers
 
     protected function run_analyze_tables()
     {
+        $interval = (int) apply_filters('cbdc_analyze_tables_interval', CBDC_ANALYZE_DEFAULT_INTERVAL);
+        $last = (int) get_site_option(CBDC_ANALYZE_LOCK_OPTION, 0);
+        $now = time();
+
+        if ($interval > 0 && $last > 0 && $now - $last < $interval) {
+            return;
+        }
+
+        update_site_option(CBDC_ANALYZE_LOCK_OPTION, $now);
+
         global $wpdb;
 
         $prefix = $wpdb->esc_like($wpdb->prefix);
 
-        $tables = $wpdb->get_col($wpdb->prepare('SHOW TABLES LIKE %s', $prefix . '%'));
+        $tables = $wpdb->get_col($wpdb->prepare('SHOW TABLES LIKE %s', $prefix . '%')); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
         if (empty($tables)) {
             return;
         }
 
         $max = (int) apply_filters('cbdc_analyze_tables_max', 50);
-        $tables = array_slice($tables, 0, $max);
+
+        if ($max > 0) {
+            $tables = array_slice($tables, 0, $max);
+        }
+
+        $known = array_flip(array_map('strval', $tables));
 
         foreach ($tables as $table) {
-            $wpdb->query($wpdb->prepare('ANALYZE TABLE %i', $table));
+            $table = (string) $table;
+
+            if (!isset($known[$table]) || 1 !== preg_match('/^[A-Za-z0-9_$]+$/', $table)) {
+                continue;
+            }
+
+            $wpdb->query('ANALYZE TABLE `' . $table . '`'); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         }
     }
 
-    protected function print_admin_notice($notice)
+    protected function get_admin_notice_map()
     {
-        $map = [
+        return [
             'table_deleted' => ['updated', __('Table deleted.', 'codingbunny-database-cleaner')],
+            'tables_deleted' => ['updated', __('Selected tables have been deleted.', 'codingbunny-database-cleaner')],
             'option_deleted' => ['updated', __('Option deleted.', 'codingbunny-database-cleaner')],
             'autoload_updated' => ['updated', __('Autoload updated.', 'codingbunny-database-cleaner')],
             'table_optimized' => ['updated', __('Table optimized.', 'codingbunny-database-cleaner')],
+            'tables_optimized' => ['updated', __('Selected tables have been optimized.', 'codingbunny-database-cleaner')],
             'table_converted' => ['updated', __('Table converted to InnoDB.', 'codingbunny-database-cleaner')],
+            'tables_converted' => ['updated', __('Selected tables have been converted to InnoDB.', 'codingbunny-database-cleaner')],
+            'table_repaired' => ['updated', __('Table repaired.', 'codingbunny-database-cleaner')],
+            'tables_repaired' => ['updated', __('Selected tables have been repaired.', 'codingbunny-database-cleaner')],
             'postmeta_deleted' => ['updated', __('Post meta deleted.', 'codingbunny-database-cleaner')],
             'usermeta_deleted' => ['updated', __('User meta deleted.', 'codingbunny-database-cleaner')],
             'termmeta_deleted' => ['updated', __('Term meta deleted.', 'codingbunny-database-cleaner')],
@@ -152,50 +239,118 @@ trait CBDC_Admin_Helpers
             'as_deleted' => ['updated', __('Action Scheduler actions deleted.', 'codingbunny-database-cleaner')],
             'as_log_deleted' => ['updated', __('Action Scheduler logs deleted.', 'codingbunny-database-cleaner')],
             'posts_deleted' => ['updated', __('Posts deleted.', 'codingbunny-database-cleaner')],
+            'posttypes_deleted' => ['updated', __('Post types cleaned up.', 'codingbunny-database-cleaner')],
             'comments_deleted' => ['updated', __('Comments deleted.', 'codingbunny-database-cleaner')],
             'tr_deleted' => ['updated', __('Term relationships deleted.', 'codingbunny-database-cleaner')],
             'oembed_deleted' => ['updated', __('oEmbed cache deleted.', 'codingbunny-database-cleaner')],
             'cache_flushed' => ['updated', __('Data refreshed successfully.', 'codingbunny-database-cleaner')],
             'enhanced_cleanup_done' => ['updated', __('Enhanced cleanup completed successfully. Your database has been optimized.', 'codingbunny-database-cleaner')],
+            'enhanced_cleanup_partial' => ['notice notice-warning', __('Enhanced cleanup ran within its time budget and did not finish. Run it again to continue.', 'codingbunny-database-cleaner')],
             'nothing_to_delete' => ['notice notice-warning', __('Nothing to delete.', 'codingbunny-database-cleaner')],
             'invalid_request' => ['notice notice-error', __('Invalid request.', 'codingbunny-database-cleaner')],
         ];
+    }
 
-        $entry = isset($map[$notice]) ? $map[$notice] : $map['invalid_request'];
+    protected function print_admin_notice($notice)
+    {
+        $notice = sanitize_key((string) $notice);
+        $map = $this->get_admin_notice_map();
 
-        echo '<div class="notice ' . esc_attr($entry[0]) . ' is-dismissible"><p>' . esc_html($entry[1]) . '</p></div>';
+        if (!isset($map[$notice])) {
+            $notice = 'invalid_request';
+        }
+
+        $entry = $map[$notice];
+        $auto_dismiss = (int) apply_filters('cbdc_notice_autodismiss_ms', 'autoload_updated' === $notice ? 2000 : 0, $notice);
+        $attr = $auto_dismiss > 0 ? ' data-cbdc-autodismiss="' . esc_attr((string) $auto_dismiss) . '"' : '';
+
+        echo '<div class="notice ' . esc_attr($entry[0]) . ' is-dismissible"' . $attr . '><p>' . esc_html($entry[1]) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    }
+
+    protected function is_cbdc_admin_screen()
+    {
+        $page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        if ('' === $page) {
+            return false;
+        }
+
+        return false !== strpos($page, 'codingbunny-database-cleaner') || false !== strpos($page, 'cbdc-report-match') || false !== strpos($page, 'cbdc-prefix-finder');
+    }
+
+    public function render_admin_notices()
+    {
+        if (!$this->is_cbdc_admin_screen()) {
+            return;
+        }
+
+        $notice = isset($_GET['cbdc_notice']) ? sanitize_key(wp_unslash($_GET['cbdc_notice'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        if ('' === $notice) {
+            return;
+        }
+
+        $this->print_admin_notice($notice);
     }
 
     protected function get_current_site_id_filter()
     {
-        return isset($_GET['cbdc_site_id']) ? sanitize_text_field(wp_unslash($_GET['cbdc_site_id'])) : 'all';
+        if (!is_multisite()) {
+            return 'all';
+        }
+
+        $raw = isset($_GET['cbdc_site_id']) ? sanitize_text_field(wp_unslash($_GET['cbdc_site_id'])) : 'all'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        if ('all' === $raw || '' === $raw) {
+            return 'all';
+        }
+
+        $site_id = absint($raw);
+
+        return $site_id > 0 ? (string) $site_id : 'all';
     }
 
     protected function maybe_add_site_id_arg(array $args, $site_id_filter)
     {
-        if (is_multisite() && 'all' !== (string) $site_id_filter) {
-            $args['cbdc_site_id'] = $site_id_filter;
+        if (is_multisite() && 'all' !== (string) $site_id_filter && '' !== (string) $site_id_filter) {
+            $args['cbdc_site_id'] = (string) $site_id_filter;
         }
+
         return $args;
     }
 
-    protected function print_search_bar($tab, $orderby, $order, $filter)
+    protected function get_current_search_term()
     {
-        $search = isset($_GET['cbdc_search']) ? sanitize_text_field(wp_unslash($_GET['cbdc_search'])) : '';
-        $site_id_filter = $this->get_current_site_id_filter();
+        return isset($_GET['cbdc_search']) ? sanitize_text_field(wp_unslash($_GET['cbdc_search'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    }
 
-        $base_args = $this->maybe_add_site_id_arg(
-            [
-                'page' => 'codingbunny-database-cleaner',
-                'tab' => $tab,
-                'orderby' => $orderby,
-                'order' => $order,
-                'paged' => 1,
-                'status' => $filter,
-            ],
-            $site_id_filter
-        );
+    protected function build_tab_url(array $overrides = [], $tab = '', $orderby = '', $order = '', $status = '', $paged = 1)
+    {
+        $args = [
+            'page' => 'codingbunny-database-cleaner',
+            'tab' => $tab,
+            'orderby' => $orderby,
+            'order' => $order,
+            'paged' => max(1, (int) $paged),
+            'status' => $status,
+        ];
 
+        $search = $this->get_current_search_term();
+
+        if ('' !== $search) {
+            $args['cbdc_search'] = $search;
+        }
+
+        $args = $this->maybe_add_site_id_arg($args, $this->get_current_site_id_filter());
+        $args = array_merge($args, $overrides);
+
+        return add_query_arg(array_filter($args, static function ($value) {
+            return null !== $value && '' !== $value;
+        }), admin_url('admin.php'));
+    }
+
+    protected function get_search_placeholder($tab)
+    {
         $placeholder_map = [
             'tables' => __('Search by name…', 'codingbunny-database-cleaner'),
             'options' => __('Search by name…', 'codingbunny-database-cleaner'),
@@ -206,6 +361,7 @@ trait CBDC_Admin_Helpers
             'transients' => __('Search by name…', 'codingbunny-database-cleaner'),
             'cron' => __('Search by hook…', 'codingbunny-database-cleaner'),
             'action-scheduler' => __('Search by hook…', 'codingbunny-database-cleaner'),
+            'action-scheduler-logs' => __('Search by message…', 'codingbunny-database-cleaner'),
             'posttypes' => __('Search by post type…', 'codingbunny-database-cleaner'),
             'posts' => __('Search by title…', 'codingbunny-database-cleaner'),
             'comments' => __('Search by author…', 'codingbunny-database-cleaner'),
@@ -213,17 +369,42 @@ trait CBDC_Admin_Helpers
             'oembed' => __('Search by meta key…', 'codingbunny-database-cleaner'),
         ];
 
-        $placeholder = isset($placeholder_map[$tab]) ? $placeholder_map[$tab] : __('Search…', 'codingbunny-database-cleaner');
+        return isset($placeholder_map[$tab]) ? $placeholder_map[$tab] : __('Search…', 'codingbunny-database-cleaner');
+    }
+
+    protected function print_search_bar($tab, $orderby, $order, $filter)
+    {
+        $tab = (string) $tab;
+        $search = $this->get_current_search_term();
+        $site_id_filter = $this->get_current_site_id_filter();
+
+        $base_args = $this->maybe_add_site_id_arg(
+            [
+                'page' => 'codingbunny-database-cleaner',
+                'tab' => $tab,
+                'orderby' => (string) $orderby,
+                'order' => (string) $order,
+                'paged' => 1,
+                'status' => (string) $filter,
+            ],
+            $site_id_filter
+        );
+
+        $placeholder = $this->get_search_placeholder($tab);
 
         echo '<form method="get" action="' . esc_url(admin_url('admin.php')) . '" class="cbdc-search-form">';
 
         foreach ($base_args as $arg_name => $arg_value) {
-            echo '<input type="hidden" name="' . esc_attr($arg_name) . '" value="' . esc_attr($arg_value) . '" />';
+            echo '<input type="hidden" name="' . esc_attr($arg_name) . '" value="' . esc_attr((string) $arg_value) . '" />';
         }
 
         echo '<div class="cbdc-search-wrap">';
 
-        printf('<input type="search" name="cbdc_search" id="cbdc-search-input" class="cbdc-search-input" value="%s" placeholder="%s" autocomplete="off" />', esc_attr($search), esc_attr($placeholder));
+        printf(
+            '<input type="search" name="cbdc_search" id="cbdc-search-input" class="cbdc-search-input" value="%s" placeholder="%s" autocomplete="off" />',
+            esc_attr($search),
+            esc_attr($placeholder)
+        );
 
         echo '<button type="submit" class="button cbdc-search-btn">' . esc_html__('Search', 'codingbunny-database-cleaner') . '</button>';
 
@@ -236,34 +417,26 @@ trait CBDC_Admin_Helpers
 
     protected function print_filter_links($filters, $counts, $current_filter, $tab, $orderby, $order)
     {
-        $search = isset($_GET['cbdc_search']) ? sanitize_text_field(wp_unslash($_GET['cbdc_search'])) : '';
-        $site_id_filter = $this->get_current_site_id_filter();
+        $filters = (array) $filters;
+        $counts = (array) $counts;
 
         echo '<div class="cbdc-filters" role="navigation" aria-label="' . esc_attr__('Filters', 'codingbunny-database-cleaner') . '">';
 
         foreach ($filters as $key => $data) {
-            $classes = 'cbdc-filter-link ' . $data['class'];
+            $classes = 'cbdc-filter-link ' . (isset($data['class']) ? (string) $data['class'] : '');
 
-            if ($current_filter === $key) {
+            if ((string) $current_filter === (string) $key) {
                 $classes .= ' is-active';
             }
 
-            $args = [
-                'page' => 'codingbunny-database-cleaner',
-                'tab' => $tab,
-                'orderby' => $orderby,
-                'order' => $order,
-                'paged' => 1,
-                'status' => $key,
-            ];
-
-            if ('' !== $search) {
-                $args['cbdc_search'] = $search;
-            }
-
-            $args = $this->maybe_add_site_id_arg($args, $site_id_filter);
-
-            printf('<a class="%1$s" href="%2$s">%3$s <span class="cbdc-filter-count">(%4$d)</span></a>', esc_attr($classes), esc_url(add_query_arg($args, admin_url('admin.php'))), esc_html($data['label']), (int) ($counts[$key] ?? 0));
+            printf(
+                '<a class="%1$s" href="%2$s"%3$s>%4$s <span class="cbdc-filter-count">(%5$s)</span></a>',
+                esc_attr($classes),
+                esc_url($this->build_tab_url(['status' => $key], $tab, $orderby, $order, $key, 1)),
+                (string) $current_filter === (string) $key ? ' aria-current="true"' : '',
+                esc_html(isset($data['label']) ? (string) $data['label'] : (string) $key),
+                esc_html(number_format_i18n((int) ($counts[$key] ?? 0)))
+            );
         }
 
         echo '</div>';
@@ -271,125 +444,104 @@ trait CBDC_Admin_Helpers
 
     protected function print_sortable_header($col, $label, $orderby, $order, $tab, $status)
     {
-        $is_active = $col === $orderby;
+        $is_active = (string) $col === (string) $orderby;
         $next_order = $is_active && 'asc' === $order ? 'desc' : 'asc';
-        $search = isset($_GET['cbdc_search']) ? sanitize_text_field(wp_unslash($_GET['cbdc_search'])) : '';
-        $site_id_filter = $this->get_current_site_id_filter();
 
         $icon = $is_active ? ('asc' === $order ? '&#9650;' : '&#9660;') : '<span class="cbdc-sort-icon-inactive">&#9650;&#9660;</span>';
-
-        $args = [
-            'page' => 'codingbunny-database-cleaner',
-            'tab' => $tab,
-            'orderby' => $col,
-            'order' => $next_order,
-            'paged' => 1,
-            'status' => $status,
-        ];
-
-        if ('' !== $search) {
-            $args['cbdc_search'] = $search;
-        }
-
-        $args = $this->maybe_add_site_id_arg($args, $site_id_filter);
+        $aria = $is_active ? ('asc' === $order ? 'ascending' : 'descending') : 'none';
 
         printf(
-            '<th class="%s"><a class="cbdc-sort-link" href="%s">%s <span class="cbdc-sort-icon">%s</span></a></th>',
+            '<th class="%s" aria-sort="%s"><a class="cbdc-sort-link" href="%s">%s <span class="cbdc-sort-icon">%s</span></a></th>',
             esc_attr($is_active ? 'cbdc-col-sorted' : ''),
-            esc_url(add_query_arg($args, admin_url('admin.php'))),
+            esc_attr($aria),
+            esc_url($this->build_tab_url(['orderby' => $col, 'order' => $next_order], $tab, $col, $next_order, $status, 1)),
             esc_html($label),
-            $icon
+            wp_kses($icon, ['span' => ['class' => []]])
         );
     }
 
-    protected function print_pagination($current, $total, $tab, $orderby, $order, $status)
+    protected function build_pagination_pages($current, $total, $window = 2)
     {
-        if ($total < 2) {
-            return;
-        }
+        $current = max(1, (int) $current);
+        $total = max(1, (int) $total);
+        $window = max(0, (int) $window);
 
-        $current = (int) $current;
-        $total = (int) $total;
-        $search = isset($_GET['cbdc_search']) ? sanitize_text_field(wp_unslash($_GET['cbdc_search'])) : '';
-        $site_id_filter = $this->get_current_site_id_filter();
-
-        $build_url = function ($page) use ($tab, $orderby, $order, $status, $search, $site_id_filter) {
-            $args = [
-                'page' => 'codingbunny-database-cleaner',
-                'tab' => $tab,
-                'orderby' => $orderby,
-                'order' => $order,
-                'paged' => $page,
-                'status' => $status,
-            ];
-
-            if ('' !== $search) {
-                $args['cbdc_search'] = $search;
-            }
-
-            return add_query_arg($this->maybe_add_site_id_arg($args, $site_id_filter), admin_url('admin.php'));
-        };
-
-        $window = 2;
         $pages = [1, $total];
 
         for ($i = max(2, $current - $window); $i <= min($total - 1, $current + $window); $i++) {
             $pages[] = $i;
         }
 
-        $pages = array_unique($pages);
-        sort($pages);
+        $pages = array_values(array_unique(array_map('intval', $pages)));
+        sort($pages, SORT_NUMERIC);
+
+        return $pages;
+    }
+
+    protected function print_pagination($current, $total, $tab, $orderby, $order, $status)
+    {
+        $total = (int) $total;
+
+        if ($total < 2) {
+            return;
+        }
+
+        $current = min(max(1, (int) $current), $total);
+        $search = $this->get_current_search_term();
+        $site_id_filter = $this->get_current_site_id_filter();
+
+        $build_url = function ($page) use ($tab, $orderby, $order, $status) {
+            return $this->build_tab_url([], $tab, $orderby, $order, $status, $page);
+        };
 
         echo '<nav class="cbdc-pagination" role="navigation" aria-label="' . esc_attr__('Pagination', 'codingbunny-database-cleaner') . '">';
 
         if ($current > 1) {
-            printf('<a href="%s" class="cbdc-page-link cbdc-page-prev" aria-label="%s">&#8592;</a>', esc_url($build_url($current - 1)), esc_attr__('Previous page', 'codingbunny-database-cleaner'));
+            printf('<a href="%s" rel="prev" class="cbdc-page-link cbdc-page-prev" aria-label="%s">&#8592;</a>', esc_url($build_url($current - 1)), esc_attr__('Previous page', 'codingbunny-database-cleaner'));
         } else {
             echo '<span class="cbdc-page-link cbdc-page-disabled" aria-disabled="true">&#8592;</span>';
         }
 
         $prev_page = null;
 
-        foreach ($pages as $page) {
+        foreach ($this->build_pagination_pages($current, $total) as $page) {
             if (null !== $prev_page && $page - $prev_page > 1) {
                 echo '<span class="cbdc-page-gap">&hellip;</span>';
             }
 
             if ($page === $current) {
-                printf('<span class="current" aria-current="page">%d</span>', (int) $page);
+                printf('<span class="current" aria-current="page">%s</span>', esc_html(number_format_i18n($page)));
             } else {
-                printf('<a href="%s" class="cbdc-page-link">%d</a>', esc_url($build_url($page)), (int) $page);
+                printf('<a href="%s" class="cbdc-page-link">%s</a>', esc_url($build_url($page)), esc_html(number_format_i18n($page)));
             }
 
             $prev_page = $page;
         }
 
         if ($current < $total) {
-            printf('<a href="%s" class="cbdc-page-link cbdc-page-next" aria-label="%s">&#8594;</a>', esc_url($build_url($current + 1)), esc_attr__('Next page', 'codingbunny-database-cleaner'));
+            printf('<a href="%s" rel="next" class="cbdc-page-link cbdc-page-next" aria-label="%s">&#8594;</a>', esc_url($build_url($current + 1)), esc_attr__('Next page', 'codingbunny-database-cleaner'));
         } else {
             echo '<span class="cbdc-page-link cbdc-page-disabled" aria-disabled="true">&#8594;</span>';
         }
 
         $hidden_fields = [
             'page' => 'codingbunny-database-cleaner',
-            'tab' => $tab,
-            'orderby' => $orderby,
-            'order' => $order,
-            'status' => $status,
+            'tab' => (string) $tab,
+            'orderby' => (string) $orderby,
+            'order' => (string) $order,
+            'status' => (string) $status,
         ];
 
         if ('' !== $search) {
             $hidden_fields['cbdc_search'] = $search;
         }
 
-        if (is_multisite() && 'all' !== $site_id_filter) {
-            $hidden_fields['cbdc_site_id'] = $site_id_filter;
-        }
+        $hidden_fields = $this->maybe_add_site_id_arg($hidden_fields, $site_id_filter);
 
         echo '<form method="get" action="' . esc_url(admin_url('admin.php')) . '" class="cbdc-page-jump">';
 
         foreach ($hidden_fields as $field_name => $field_value) {
-            echo '<input type="hidden" name="' . esc_attr($field_name) . '" value="' . esc_attr($field_value) . '" />';
+            echo '<input type="hidden" name="' . esc_attr($field_name) . '" value="' . esc_attr((string) $field_value) . '" />';
         }
 
         printf(
@@ -449,8 +601,8 @@ trait CBDC_Admin_Helpers
         return add_query_arg(
             [
                 'page' => 'codingbunny-database-cleaner',
-                'tab' => $tab,
-                'cbdc_notice' => $notice,
+                'tab' => sanitize_key((string) $tab),
+                'cbdc_notice' => sanitize_key((string) $notice),
             ],
             admin_url('admin.php')
         );
@@ -463,34 +615,58 @@ trait CBDC_Admin_Helpers
 
     protected function sanitize_items_post()
     {
-        $items_raw = isset($_POST['items']) ? (array) wp_unslash($_POST['items']) : [];
-        return array_values(array_unique(array_filter(array_map('sanitize_text_field', $items_raw))));
+        $items_raw = isset($_POST['items']) ? (array) wp_unslash($_POST['items']) : []; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+        $items = [];
+        $seen = [];
+
+        foreach ($items_raw as $item) {
+            if (is_array($item)) {
+                continue;
+            }
+
+            $item = sanitize_text_field((string) $item);
+
+            if ('' === $item || isset($seen[$item])) {
+                continue;
+            }
+
+            $seen[$item] = true;
+            $items[] = $item;
+        }
+
+        return $items;
     }
 
     protected function print_bulk_checkbox_column_header($id = 'cbdc-bulk-check-all', $width = '30')
     {
-        echo '<th style="width:' . esc_attr($width) . 'px;text-align:center;"><input type="checkbox" id="' . esc_attr($id) . '" /></th>';
+        printf(
+            '<th style="width:%1$spx;text-align:center;"><input type="checkbox" id="%2$s" aria-label="%3$s" /></th>',
+            esc_attr($width),
+            esc_attr($id),
+            esc_attr__('Select all', 'codingbunny-database-cleaner')
+        );
     }
 
-    protected function print_bulk_checkbox_column_cell($item_value, $name = 'items[]', $class = 'cbdc-bulk-item')
+    protected function print_bulk_checkbox_column_cell($item_value, $name = 'items[]', $class = 'cbdc-bulk-item', $form = '')
     {
-        echo '<td style="text-align:center;"><input type="checkbox" class="' . esc_attr($class) . '" name="' . esc_attr($name) . '" value="' . esc_attr($item_value) . '" /></td>';
+        printf(
+            '<td style="text-align:center;"><input type="checkbox" class="%1$s" name="%2$s" value="%3$s"%4$s aria-label="%5$s" /></td>',
+            esc_attr($class),
+            esc_attr($name),
+            esc_attr($item_value),
+            '' !== $form ? ' form="' . esc_attr($form) . '"' : '',
+            esc_attr__('Select item', 'codingbunny-database-cleaner')
+        );
     }
 
     protected function print_bulk_action_button($label, $confirm = '', $css_class = 'button button-small button-link-delete')
     {
-        if ($confirm) {
-            printf('<button type="submit" class="%s" onclick="return confirm(\'%s\');">%s</button>', esc_attr($css_class), esc_js($confirm), esc_html($label));
-        } else {
-            printf('<button type="submit" class="%s">%s</button>', esc_attr($css_class), esc_html($label));
-        }
-    }
-    public function render_admin_notices()
-    {
-        $notice = isset($_GET['cbdc_notice']) ? sanitize_text_field(wp_unslash($_GET['cbdc_notice'])) : '';
-        if ('' === $notice) {
-            return;
-        }
-        $this->print_admin_notice($notice);
+        printf(
+            '<button type="submit" class="%1$s"%2$s>%3$s</button>',
+            esc_attr($css_class),
+            '' !== (string) $confirm ? ' data-cbdc-confirm="' . esc_attr($confirm) . '"' : '',
+            esc_html($label)
+        );
     }
 }

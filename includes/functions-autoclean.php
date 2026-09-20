@@ -4,6 +4,49 @@ if (!defined('ABSPATH')) {
 }
 
 defined('CBDC_AUTO_CLEAN_OPTION') || define('CBDC_AUTO_CLEAN_OPTION', 'cbdc_auto_clean_schedules');
+defined('CBDC_AUTO_CLEAN_BATCH') || define('CBDC_AUTO_CLEAN_BATCH', 200);
+defined('CBDC_AUTO_CLEAN_MAX_PER_RUN') || define('CBDC_AUTO_CLEAN_MAX_PER_RUN', 5000);
+defined('CBDC_AUTO_CLEAN_LOCK_TTL') || define('CBDC_AUTO_CLEAN_LOCK_TTL', 15 * MINUTE_IN_SECONDS);
+defined('CBDC_ENABLE_DB_OPERATIONS_LOG') || define('CBDC_ENABLE_DB_OPERATIONS_LOG', false);
+
+function cbdc_auto_clean_log($message)
+{
+    if (!CBDC_ENABLE_DB_OPERATIONS_LOG) {
+        return;
+    }
+
+    error_log('[CBDC AutoClean] ' . (string) $message); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+}
+
+function cbdc_auto_clean_max_per_run($type = '')
+{
+    $max = (int) apply_filters('cbdc_auto_clean_max_per_run', CBDC_AUTO_CLEAN_MAX_PER_RUN, $type);
+    return $max > 0 ? $max : PHP_INT_MAX;
+}
+
+function cbdc_auto_clean_batch_size($type = '')
+{
+    $batch = (int) apply_filters('cbdc_auto_clean_batch', CBDC_AUTO_CLEAN_BATCH, $type);
+    return max(1, $batch);
+}
+
+function cbdc_auto_clean_acquire_lock($type)
+{
+    $key = 'cbdc_auto_clean_lock_' . sanitize_key($type);
+
+    if (false !== get_transient($key)) {
+        return false;
+    }
+
+    set_transient($key, time(), (int) apply_filters('cbdc_auto_clean_lock_ttl', CBDC_AUTO_CLEAN_LOCK_TTL, $type));
+
+    return true;
+}
+
+function cbdc_auto_clean_release_lock($type)
+{
+    delete_transient('cbdc_auto_clean_lock_' . sanitize_key($type));
+}
 
 function cbdc_auto_clean_get_supported_types()
 {
@@ -55,6 +98,7 @@ function cbdc_auto_clean_get_schedule($type)
 {
     $options = get_option(CBDC_AUTO_CLEAN_OPTION, []);
     $type = sanitize_key($type);
+
     return isset($options[$type]) ? (string) $options[$type] : 'off';
 }
 
@@ -65,6 +109,7 @@ function cbdc_auto_clean_set_schedule($type, $schedule)
     $schedule = in_array($schedule, $allowed, true) ? $schedule : 'off';
 
     $options = get_option(CBDC_AUTO_CLEAN_OPTION, []);
+    $options = is_array($options) ? $options : [];
     $previous = isset($options[$type]) ? $options[$type] : 'off';
     $options[$type] = $schedule;
     update_option(CBDC_AUTO_CLEAN_OPTION, $options, false);
@@ -81,13 +126,12 @@ function cbdc_auto_clean_hook_name($type)
 
 function cbdc_auto_clean_reschedule($type, $new_schedule, $previous_schedule)
 {
+    unset($previous_schedule);
+
     $hook = cbdc_auto_clean_hook_name($type);
 
-    if ('off' !== $previous_schedule) {
-        $timestamp = wp_next_scheduled($hook);
-        if ($timestamp) {
-            wp_unschedule_event($timestamp, $hook);
-        }
+    while (($timestamp = wp_next_scheduled($hook))) {
+        wp_unschedule_event($timestamp, $hook);
     }
 
     if ('off' === $new_schedule) {
@@ -106,27 +150,34 @@ function cbdc_auto_clean_reschedule($type, $new_schedule, $previous_schedule)
         return;
     }
 
-    if (!wp_next_scheduled($hook)) {
-        wp_schedule_event(time(), $recurrence_map[$new_schedule], $hook);
-    }
+    wp_schedule_event(time() + MINUTE_IN_SECONDS, $recurrence_map[$new_schedule], $hook);
 }
 
 function cbdc_auto_clean_register_cron_interval($schedules)
 {
+    if (!isset($schedules['weekly'])) {
+        $schedules['weekly'] = [
+            'interval' => 7 * DAY_IN_SECONDS,
+            'display' => __('Once a week', 'codingbunny-database-cleaner'),
+        ];
+    }
+
     if (!isset($schedules['cbdc_monthly'])) {
         $schedules['cbdc_monthly'] = [
             'interval' => 30 * DAY_IN_SECONDS,
             'display' => __('Once a month', 'codingbunny-database-cleaner'),
         ];
     }
+
     return $schedules;
 }
-add_filter('cron_schedules', 'cbdc_auto_clean_register_cron_interval');
+add_filter('cron_schedules', 'cbdc_auto_clean_register_cron_interval'); // phpcs:ignore WordPress.WP.CronInterval.ChangeDetected
 
 function cbdc_auto_clean_register_hooks()
 {
     foreach (cbdc_auto_clean_get_supported_types() as $type) {
         $hook = cbdc_auto_clean_hook_name($type);
+
         add_action($hook, static function () use ($type) {
             cbdc_auto_clean_run($type);
         });
@@ -137,63 +188,125 @@ add_action('init', 'cbdc_auto_clean_register_hooks');
 function cbdc_auto_clean_run($type)
 {
     $type = sanitize_key($type);
+
+    if (!in_array($type, cbdc_auto_clean_get_supported_types(), true)) {
+        return 0;
+    }
+
+    if (!cbdc_auto_clean_acquire_lock($type)) {
+        cbdc_auto_clean_log(sprintf('run for "%s" skipped: another pass is still in flight', $type));
+        return 0;
+    }
+
     $deleted = 0;
 
     do_action('cbdc_auto_clean_before_run', $type);
 
-    switch ($type) {
-        case 'postmeta':
-            $deleted = cbdc_auto_clean_run_postmeta();
-            break;
-        case 'action-scheduler-complete':
-        case 'action-scheduler-failed':
-        case 'action-scheduler-canceled':
-            $deleted = cbdc_auto_clean_run_action_scheduler($type);
-            break;
-        case 'action-scheduler-logs-completed':
-        case 'action-scheduler-logs-failed':
-        case 'action-scheduler-logs-canceled':
-            $deleted = cbdc_auto_clean_run_action_scheduler_logs($type);
-            break;
-        case 'posts':
-        case 'post-revisions':
-        case 'post-autodrafts':
-        case 'post-trashed':
-            $deleted = cbdc_auto_clean_run_posts($type);
-            break;
-        case 'comments':
-        case 'comments-unapproved':
-        case 'comments-spam':
-        case 'comments-trashed':
-        case 'comments-orphan':
-        case 'comments-pingbacks':
-        case 'comments-trackbacks':
-            $deleted = cbdc_auto_clean_run_comments($type);
-            break;
-        case 'transients':
-        case 'transients-expired':
-        case 'transients-unused':
-            $deleted = cbdc_auto_clean_run_transients($type);
-            break;
-        case 'oembed':
-            $deleted = cbdc_auto_clean_run_oembed();
-            break;
-        case 'cron':
-        case 'cron-unused':
-            $deleted = cbdc_auto_clean_run_cron();
-            break;
+    try {
+        switch ($type) {
+            case 'postmeta':
+                $deleted = cbdc_auto_clean_run_postmeta();
+                break;
+            case 'usermeta':
+                $deleted = cbdc_auto_clean_run_usermeta();
+                break;
+            case 'termmeta':
+                $deleted = cbdc_auto_clean_run_termmeta();
+                break;
+            case 'commentmeta':
+                $deleted = cbdc_auto_clean_run_commentmeta();
+                break;
+            case 'term-relationships':
+                $deleted = cbdc_auto_clean_run_term_relationships();
+                break;
+            case 'action-scheduler-complete':
+            case 'action-scheduler-failed':
+            case 'action-scheduler-canceled':
+                $deleted = cbdc_auto_clean_run_action_scheduler($type);
+                break;
+            case 'action-scheduler-logs-completed':
+            case 'action-scheduler-logs-failed':
+            case 'action-scheduler-logs-canceled':
+                $deleted = cbdc_auto_clean_run_action_scheduler_logs($type);
+                break;
+            case 'posts':
+            case 'post-revisions':
+            case 'post-autodrafts':
+            case 'post-trashed':
+                $deleted = cbdc_auto_clean_run_posts($type);
+                break;
+            case 'comments':
+            case 'comments-unapproved':
+            case 'comments-spam':
+            case 'comments-trashed':
+            case 'comments-orphan':
+            case 'comments-pingbacks':
+            case 'comments-trackbacks':
+                $deleted = cbdc_auto_clean_run_comments($type);
+                break;
+            case 'transients':
+            case 'transients-expired':
+            case 'transients-unused':
+                $deleted = cbdc_auto_clean_run_transients($type);
+                break;
+            case 'oembed':
+                $deleted = cbdc_auto_clean_run_oembed();
+                break;
+            case 'cron':
+            case 'cron-unused':
+                $deleted = cbdc_auto_clean_run_cron();
+                break;
+            default:
+                $deleted = (int) apply_filters('cbdc_auto_clean_run_custom', 0, $type);
+                break;
+        }
+    } finally {
+        cbdc_auto_clean_release_lock($type);
     }
 
     $deleted = (int) apply_filters('cbdc_auto_clean_deleted_count', $deleted, $type);
+
+    cbdc_auto_clean_log(sprintf('"%s" removed %d rows', $type, $deleted));
 
     do_action('cbdc_auto_clean_after_run', $type, $deleted);
 
     return $deleted;
 }
 
+function cbdc_auto_clean_prepare_meta_ids(array $rows, $type, $id_key = 'meta_id')
+{
+    $budget = cbdc_auto_clean_max_per_run($type);
+    $seen = [];
+    $out = [];
+
+    foreach ($rows as $row) {
+        if (count($out) >= $budget) {
+            break;
+        }
+
+        $id = isset($row[$id_key]) ? (int) $row[$id_key] : 0;
+        $site_id = isset($row['site_id']) ? (int) $row['site_id'] : 0;
+
+        if ($id <= 0) {
+            continue;
+        }
+
+        $key = $site_id . '_' . $id;
+
+        if (isset($seen[$key])) {
+            continue;
+        }
+
+        $seen[$key] = true;
+        $out[] = [$id_key => $id, 'site_id' => $site_id];
+    }
+
+    return $out;
+}
+
 function cbdc_auto_clean_run_postmeta()
 {
-    if (!trait_exists('CBDC_Admin_Postmeta')) {
+    if (!trait_exists('CBDC_Admin_Postmeta') || !function_exists('cbdc_delete_postmeta_by_ids')) {
         return 0;
     }
 
@@ -212,37 +325,167 @@ function cbdc_auto_clean_run_postmeta()
 
         protected function flush_all_caches()
         {
-            cbdc_flush_postmeta_cache();
+            if (function_exists('cbdc_flush_postmeta_cache')) {
+                cbdc_flush_postmeta_cache();
+            }
+        }
+
+        public function collect()
+        {
+            return array_merge($this->collect_deletable_unused_postmeta(), $this->collect_deletable_orphaned_postmeta());
         }
     };
 
-    $unused_rows = $runner->collect_deletable_unused_postmeta();
-    $orphaned_rows = $runner->collect_deletable_orphaned_postmeta();
-    $combined = array_merge($unused_rows, $orphaned_rows);
+    $to_delete = cbdc_auto_clean_prepare_meta_ids($runner->collect(), 'postmeta');
 
-    $to_delete = [];
-    $seen = [];
-    foreach ($combined as $row) {
-        $k = (int) $row['meta_id'] . '_' . $row['site_id'];
-        if (!isset($seen[$k])) {
-            $seen[$k] = true;
-            $to_delete[] = [
-                'meta_id' => (int) $row['meta_id'],
-                'site_id' => sanitize_text_field((string) $row['site_id']),
-            ];
-        }
-    }
+    return empty($to_delete) ? 0 : (int) cbdc_delete_postmeta_by_ids($to_delete);
+}
 
-    if (empty($to_delete)) {
+function cbdc_auto_clean_run_usermeta()
+{
+    if (!trait_exists('CBDC_Admin_Usermeta') || !function_exists('cbdc_delete_usermeta_by_ids')) {
         return 0;
     }
 
-    return cbdc_delete_postmeta_by_ids($to_delete);
+    $runner = new class {
+        use CBDC_Admin_Usermeta;
+
+        protected function get_origin_class($origin, $installed)
+        {
+            return '';
+        }
+
+        protected function get_admin_redirect_url($section, $message)
+        {
+            return admin_url('admin.php');
+        }
+
+        protected function flush_all_caches()
+        {
+            if (function_exists('cbdc_flush_usermeta_cache')) {
+                cbdc_flush_usermeta_cache();
+            }
+        }
+
+        public function collect()
+        {
+            return array_merge($this->collect_deletable_unused_usermeta(), $this->collect_deletable_orphaned_usermeta());
+        }
+    };
+
+    $to_delete = cbdc_auto_clean_prepare_meta_ids($runner->collect(), 'usermeta', 'umeta_id');
+
+    return empty($to_delete) ? 0 : (int) cbdc_delete_usermeta_by_ids($to_delete);
+}
+
+function cbdc_auto_clean_run_termmeta()
+{
+    if (!trait_exists('CBDC_Admin_Termmeta') || !function_exists('cbdc_delete_termmeta_by_ids')) {
+        return 0;
+    }
+
+    $runner = new class {
+        use CBDC_Admin_Termmeta;
+
+        protected function get_origin_class($origin, $installed)
+        {
+            return '';
+        }
+
+        protected function get_admin_redirect_url($section, $message)
+        {
+            return admin_url('admin.php');
+        }
+
+        protected function flush_all_caches()
+        {
+            if (function_exists('cbdc_flush_termmeta_cache')) {
+                cbdc_flush_termmeta_cache();
+            }
+        }
+
+        public function collect()
+        {
+            return array_merge($this->collect_deletable_unused_termmeta(), $this->collect_deletable_orphaned_termmeta());
+        }
+    };
+
+    $to_delete = cbdc_auto_clean_prepare_meta_ids($runner->collect(), 'termmeta');
+
+    return empty($to_delete) ? 0 : (int) cbdc_delete_termmeta_by_ids($to_delete);
+}
+
+function cbdc_auto_clean_run_commentmeta()
+{
+    if (!trait_exists('CBDC_Admin_Commentmeta') || !function_exists('cbdc_delete_commentmeta_by_ids')) {
+        return 0;
+    }
+
+    $runner = new class {
+        use CBDC_Admin_Commentmeta;
+
+        protected function get_origin_class($origin, $installed)
+        {
+            return '';
+        }
+
+        protected function get_admin_redirect_url($section, $message)
+        {
+            return admin_url('admin.php');
+        }
+
+        protected function flush_all_caches()
+        {
+            if (function_exists('cbdc_flush_commentmeta_cache')) {
+                cbdc_flush_commentmeta_cache();
+            }
+        }
+
+        public function collect()
+        {
+            $rows = [];
+
+            if (method_exists($this, 'collect_deletable_unused_commentmeta')) {
+                $rows = array_merge($rows, $this->collect_deletable_unused_commentmeta());
+            }
+
+            if (method_exists($this, 'collect_deletable_orphaned_commentmeta')) {
+                $rows = array_merge($rows, $this->collect_deletable_orphaned_commentmeta());
+            }
+
+            return $rows;
+        }
+    };
+
+    $to_delete = cbdc_auto_clean_prepare_meta_ids($runner->collect(), 'commentmeta');
+
+    return empty($to_delete) ? 0 : (int) cbdc_delete_commentmeta_by_ids($to_delete);
+}
+
+function cbdc_auto_clean_run_term_relationships()
+{
+    if (function_exists('cbdc_delete_orphan_term_relationships')) {
+        return (int) cbdc_delete_orphan_term_relationships();
+    }
+
+    if (function_exists('cbdc_term_relationships_delete_orphans')) {
+        return (int) cbdc_term_relationships_delete_orphans();
+    }
+
+    cbdc_auto_clean_log('term-relationships: no deletion helper available, pass skipped');
+
+    return (int) apply_filters('cbdc_auto_clean_run_custom', 0, 'term-relationships');
 }
 
 function cbdc_auto_clean_run_action_scheduler($type = '')
 {
-    global $wpdb;
+    if (!function_exists('cbdc_as_available') || !cbdc_as_available()) {
+        return 0;
+    }
+
+    if (!function_exists('cbdc_collect_as_ids_by_status') || !function_exists('cbdc_delete_as_by_ids')) {
+        return 0;
+    }
 
     $status_map = [
         'action-scheduler-complete' => 'complete',
@@ -250,57 +493,50 @@ function cbdc_auto_clean_run_action_scheduler($type = '')
         'action-scheduler-canceled' => 'canceled',
     ];
 
-    if ('' === $type || !isset($status_map[$type])) {
-        $statuses = ['complete', 'failed', 'canceled'];
-    } else {
-        $statuses = [$status_map[$type]];
-    }
+    $statuses = isset($status_map[$type]) ? [$status_map[$type]] : ['complete', 'failed', 'canceled'];
 
-    $table = esc_sql($wpdb->prefix . 'actionscheduler_actions');
-
-    if (!$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table))) {
-        return 0;
-    }
-
-    $deleted = 0;
-    $batch = max(1, (int) apply_filters('cbdc_pm_delete_batch', defined('CBDC_PM_DELETE_BATCH') ? CBDC_PM_DELETE_BATCH : 200));
-    $delay = (int) apply_filters('cbdc_pm_batch_delay', defined('CBDC_PM_BATCH_DELAY') ? CBDC_PM_BATCH_DELAY : 0);
+    $budget = cbdc_auto_clean_max_per_run($type);
+    $to_delete = [];
+    $seen = [];
 
     foreach ($statuses as $status) {
-        $offset = 0;
-        while (true) {
-            $ids = $wpdb->get_col($wpdb->prepare("SELECT action_id FROM {$table} WHERE status = %s LIMIT %d OFFSET %d", $status, $batch, $offset));
+        if (count($to_delete) >= $budget) {
+            break;
+        }
 
-            if (empty($ids)) {
+        foreach (cbdc_collect_as_ids_by_status($status) as $entry) {
+            if (count($to_delete) >= $budget) {
                 break;
             }
 
-            $ids = array_map('intval', $ids);
-            $placeholders = implode(',', array_fill(0, count($ids), '%d'));
-            $res = $wpdb->query($wpdb->prepare("DELETE FROM {$table} WHERE action_id IN ({$placeholders})", $ids));
+            $action_id = is_array($entry) ? (isset($entry['action_id']) ? (int) $entry['action_id'] : 0) : (int) $entry;
+            $site_id = is_array($entry) && isset($entry['site_id']) ? (int) $entry['site_id'] : (int) get_current_blog_id();
 
-            if (false !== $res) {
-                $deleted += (int) $res;
+            if ($action_id <= 0) {
+                continue;
             }
 
-            if ($delay > 0) {
-                sleep($delay);
+            $key = $site_id . '_' . $action_id;
+
+            if (isset($seen[$key])) {
+                continue;
             }
 
-            if (count($ids) < $batch) {
-                break;
-            }
-
-            $offset += $batch;
+            $seen[$key] = true;
+            $to_delete[] = ['action_id' => $action_id, 'site_id' => $site_id];
         }
     }
 
-    return $deleted;
+    return empty($to_delete) ? 0 : (int) cbdc_delete_as_by_ids($to_delete);
 }
 
 function cbdc_auto_clean_run_action_scheduler_logs($type = '')
 {
     if (!function_exists('cbdc_as_logs_available') || !cbdc_as_logs_available()) {
+        return 0;
+    }
+
+    if (!function_exists('cbdc_as_log_collect_ids_by_action_status') || !function_exists('cbdc_delete_as_logs_by_ids')) {
         return 0;
     }
 
@@ -310,55 +546,217 @@ function cbdc_auto_clean_run_action_scheduler_logs($type = '')
         'action-scheduler-logs-canceled' => 'canceled',
     ];
 
-    if ('' === $type || !isset($type_map[$type])) {
-        $statuses = ['complete', 'failed', 'canceled'];
-    } else {
-        $statuses = [$type_map[$type]];
-    }
+    $all = !isset($type_map[$type]);
+    $statuses = $all ? ['complete', 'failed', 'canceled'] : [$type_map[$type]];
 
+    $budget = cbdc_auto_clean_max_per_run($type);
     $ids = [];
+    $seen = [];
+
     foreach ($statuses as $as_status) {
-        foreach (cbdc_as_log_collect_ids_by_action_status($as_status) as $id) {
-            $ids[] = (int) $id;
+        foreach ((array) cbdc_as_log_collect_ids_by_action_status($as_status) as $id) {
+            if (count($ids) >= $budget) {
+                break 2;
+            }
+
+            $id = (int) $id;
+
+            if ($id > 0 && !isset($seen[$id])) {
+                $seen[$id] = true;
+                $ids[] = $id;
+            }
         }
     }
 
-    if ('' === $type || !isset($type_map[$type])) {
-        foreach (cbdc_as_log_collect_orphan_ids() as $id) {
-            $ids[] = (int) $id;
+    if ($all && count($ids) < $budget && function_exists('cbdc_as_log_collect_orphan_ids')) {
+        foreach ((array) cbdc_as_log_collect_orphan_ids() as $id) {
+            if (count($ids) >= $budget) {
+                break;
+            }
+
+            $id = (int) $id;
+
+            if ($id > 0 && !isset($seen[$id])) {
+                $seen[$id] = true;
+                $ids[] = $id;
+            }
         }
     }
 
-    $ids = array_values(array_unique($ids));
-    return empty($ids) ? 0 : cbdc_delete_as_logs_by_ids($ids);
+    return empty($ids) ? 0 : (int) cbdc_delete_as_logs_by_ids($ids);
+}
+
+function cbdc_auto_clean_run_transients($type)
+{
+    $deleted = 0;
+    $wants_expired = 'transients-expired' === $type || 'transients' === $type;
+    $wants_unused = 'transients-unused' === $type || 'transients' === $type;
+
+    if ($wants_expired) {
+        if (function_exists('cbdc_delete_expired_transients')) {
+            $deleted += (int) cbdc_delete_expired_transients();
+        } else {
+            $deleted += cbdc_auto_clean_delete_expired_transients_fallback($type);
+        }
+    }
+
+    if ($wants_unused && function_exists('cbdc_get_transients_info') && function_exists('cbdc_delete_transients_by_name')) {
+        $budget = cbdc_auto_clean_max_per_run($type);
+        $to_delete = [];
+
+        foreach ((array) cbdc_get_transients_info('') as $row) {
+            if (count($to_delete) >= $budget) {
+                break;
+            }
+
+            if (!cbdc_auto_clean_is_unused_transient($row)) {
+                continue;
+            }
+
+            $to_delete[] = [
+                'name' => isset($row['name']) ? (string) $row['name'] : '',
+                'type' => isset($row['type']) ? (string) $row['type'] : 'transient',
+                'site_id' => isset($row['site_id']) ? (int) $row['site_id'] : 0,
+            ];
+        }
+
+        if (!empty($to_delete)) {
+            $deleted += (int) cbdc_delete_transients_by_name($to_delete);
+        }
+    }
+
+    if ($deleted > 0 && function_exists('cbdc_flush_transients_cache')) {
+        cbdc_flush_transients_cache();
+    }
+
+    return $deleted;
+}
+
+function cbdc_auto_clean_is_unused_transient($row)
+{
+    if (!is_array($row) || empty($row['name'])) {
+        return false;
+    }
+
+    if (!empty($row['installed'])) {
+        return false;
+    }
+
+    $origin = isset($row['origin']) ? trim((string) $row['origin']) : 'Unknown';
+
+    if ('' === $origin || 'Unknown' === $origin) {
+        return false;
+    }
+
+    foreach (['core', 'wordpress', 'wordpress core'] as $reserved) {
+        if (0 === strcasecmp($origin, $reserved)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+function cbdc_auto_clean_delete_expired_transients_fallback($type)
+{
+    global $wpdb;
+
+    $budget = cbdc_auto_clean_max_per_run($type);
+    $deleted = 0;
+
+    $pairs = [
+        ['_transient_timeout_', 'delete_transient'],
+        ['_site_transient_timeout_', 'delete_site_transient'],
+    ];
+
+    foreach ($pairs as $pair) {
+        list($prefix, $callback) = $pair;
+
+        if (!function_exists($callback)) {
+            continue;
+        }
+
+        $keys = $wpdb->get_col(
+            $wpdb->prepare(
+                'SELECT option_name FROM ' .
+                    $wpdb->options .
+                    ' WHERE option_name LIKE %s AND option_value + 0 > 0 AND option_value + 0 < %d ORDER BY option_id ASC LIMIT %d',
+                $wpdb->esc_like($prefix) . '%',
+                time(),
+                max(1, (int) $budget)
+            )
+        );
+
+        foreach ((array) $keys as $key) {
+            $key = (string) $key;
+
+            if (0 !== strpos($key, $prefix)) {
+                continue;
+            }
+
+            $name = substr($key, strlen($prefix));
+
+            if ('' === $name) {
+                continue;
+            }
+
+            call_user_func($callback, $name);
+            $deleted++;
+        }
+    }
+
+    return $deleted;
 }
 
 function cbdc_auto_clean_run_posts($type)
 {
     global $wpdb;
+
     $deleted = 0;
+    $budget = cbdc_auto_clean_max_per_run($type);
+    $batch = cbdc_auto_clean_batch_size($type);
+
+    $passes = [];
 
     if ('post-revisions' === $type || 'posts' === $type) {
-        $ids = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type = 'revision'");
-        foreach ((array) $ids as $id) {
-            wp_delete_post_revision((int) $id);
-            $deleted++;
-        }
+        $passes[] = ['sql' => 'post_type = %s', 'value' => 'revision', 'revision' => true];
     }
 
     if ('post-autodrafts' === $type || 'posts' === $type) {
-        $ids = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_status = 'auto-draft'");
-        foreach ((array) $ids as $id) {
-            wp_delete_post((int) $id, true);
-            $deleted++;
-        }
+        $passes[] = ['sql' => 'post_status = %s', 'value' => 'auto-draft', 'revision' => false];
     }
 
     if ('post-trashed' === $type || 'posts' === $type) {
-        $ids = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_status = 'trash'");
-        foreach ((array) $ids as $id) {
-            wp_delete_post((int) $id, true);
-            $deleted++;
+        $passes[] = ['sql' => 'post_status = %s', 'value' => 'trash', 'revision' => false];
+    }
+
+    foreach ($passes as $pass) {
+        while ($deleted < $budget) {
+            $take = (int) min($batch, $budget - $deleted);
+
+            $ids = $wpdb->get_col(
+                $wpdb->prepare(
+                    'SELECT ID FROM ' . $wpdb->posts . ' WHERE ' . $pass['sql'] . ' ORDER BY ID ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                    $pass['value'],
+                    $take
+                )
+            );
+
+            if (empty($ids)) {
+                break;
+            }
+
+            foreach ($ids as $id) {
+                $result = $pass['revision'] ? wp_delete_post_revision((int) $id) : wp_delete_post((int) $id, true);
+
+                if ($result) {
+                    $deleted++;
+                }
+            }
+
+            if (count($ids) < $take) {
+                break;
+            }
         }
     }
 
@@ -368,7 +766,10 @@ function cbdc_auto_clean_run_posts($type)
 function cbdc_auto_clean_run_comments($type)
 {
     global $wpdb;
+
     $deleted = 0;
+    $budget = cbdc_auto_clean_max_per_run($type);
+    $batch = cbdc_auto_clean_batch_size($type);
 
     $status_map = [
         'comments-unapproved' => '0',
@@ -381,103 +782,58 @@ function cbdc_auto_clean_run_comments($type)
         'comments-trackbacks' => 'trackback',
     ];
 
+    $passes = [];
+
     if ('comments' === $type) {
         foreach (array_values($status_map) as $status) {
-            $ids = $wpdb->get_col($wpdb->prepare("SELECT comment_ID FROM {$wpdb->comments} WHERE comment_approved = %s", $status));
-            foreach ((array) $ids as $id) {
-                wp_delete_comment((int) $id, true);
-                $deleted++;
-            }
+            $passes[] = ['sql' => 'comment_approved = %s', 'value' => $status];
         }
     } elseif (isset($status_map[$type])) {
-        $ids = $wpdb->get_col($wpdb->prepare("SELECT comment_ID FROM {$wpdb->comments} WHERE comment_approved = %s", $status_map[$type]));
-        foreach ((array) $ids as $id) {
-            wp_delete_comment((int) $id, true);
-            $deleted++;
-        }
-    } elseif ('comments-orphan' === $type) {
-        $ids = $wpdb->get_col(
-            "SELECT c.comment_ID
-             FROM {$wpdb->comments} c
-             LEFT JOIN {$wpdb->posts} p ON c.comment_post_ID = p.ID
-             WHERE p.ID IS NULL"
-        );
-        foreach ((array) $ids as $id) {
-            wp_delete_comment((int) $id, true);
-            $deleted++;
-        }
+        $passes[] = ['sql' => 'comment_approved = %s', 'value' => $status_map[$type]];
     } elseif (isset($type_map[$type])) {
-        $ids = $wpdb->get_col($wpdb->prepare("SELECT comment_ID FROM {$wpdb->comments} WHERE comment_type = %s", $type_map[$type]));
-        foreach ((array) $ids as $id) {
-            wp_delete_comment((int) $id, true);
-            $deleted++;
-        }
+        $passes[] = ['sql' => 'comment_type = %s', 'value' => $type_map[$type]];
+    } elseif ('comments-orphan' === $type) {
+        $passes[] = ['orphan' => true];
     }
 
-    return $deleted;
-}
+    foreach ($passes as $pass) {
+        while ($deleted < $budget) {
+            $take = (int) min($batch, $budget - $deleted);
 
-function cbdc_auto_clean_run_transients($type)
-{
-    global $wpdb;
-    $deleted = 0;
-    $now = time();
+            if (!empty($pass['orphan'])) {
+                $ids = $wpdb->get_col(
+                    $wpdb->prepare(
+                        'SELECT c.comment_ID FROM ' .
+                            $wpdb->comments .
+                            ' c LEFT JOIN ' .
+                            $wpdb->posts .
+                            ' p ON c.comment_post_ID = p.ID WHERE p.ID IS NULL ORDER BY c.comment_ID ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                        $take
+                    )
+                );
+            } else {
+                $ids = $wpdb->get_col(
+                    $wpdb->prepare(
+                        'SELECT comment_ID FROM ' . $wpdb->comments . ' WHERE ' . $pass['sql'] . ' ORDER BY comment_ID ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                        $pass['value'],
+                        $take
+                    )
+                );
+            }
 
-    if ('transients-expired' === $type || 'transients' === $type) {
-        $expired_keys = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT option_name FROM {$wpdb->options}
-                 WHERE option_name LIKE %s AND option_value < %d",
-                $wpdb->esc_like('_transient_timeout_') . '%',
-                $now
-            )
-        );
-        foreach ((array) $expired_keys as $key) {
-            delete_transient(str_replace('_transient_timeout_', '', $key));
-            $deleted++;
-        }
+            if (empty($ids)) {
+                break;
+            }
 
-        $expired_site_keys = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT option_name FROM {$wpdb->options}
-                 WHERE option_name LIKE %s AND option_value < %d",
-                $wpdb->esc_like('_site_transient_timeout_') . '%',
-                $now
-            )
-        );
-        foreach ((array) $expired_site_keys as $key) {
-            delete_site_transient(str_replace('_site_transient_timeout_', '', $key));
-            $deleted++;
-        }
-    }
+            foreach ($ids as $id) {
+                if (wp_delete_comment((int) $id, true)) {
+                    $deleted++;
+                }
+            }
 
-    if ('transients-unused' === $type || 'transients' === $type) {
-        $orphans = $wpdb->get_col(
-            "SELECT option_name FROM {$wpdb->options}
-             WHERE option_name LIKE '_transient_%'
-               AND option_name NOT LIKE '_transient_timeout_%'
-               AND REPLACE(option_name, '_transient_', '_transient_timeout_') NOT IN (
-                   SELECT option_name FROM {$wpdb->options}
-                   WHERE option_name LIKE '_transient_timeout_%'
-               )"
-        );
-        foreach ((array) $orphans as $name) {
-            delete_transient(str_replace('_transient_', '', $name));
-            $deleted++;
-        }
-
-        $site_orphans = $wpdb->get_col(
-            "SELECT option_name FROM {$wpdb->options}
-             WHERE option_name LIKE '_site_transient_%'
-               AND option_name NOT LIKE '_site_transient_timeout_%'
-               AND REPLACE(option_name, '_site_transient_', '_site_transient_timeout_') NOT IN (
-                   SELECT option_name FROM {$wpdb->options}
-                   WHERE option_name LIKE '_site_transient_timeout_%'
-               )"
-        );
-        foreach ((array) $site_orphans as $name) {
-            delete_site_transient(str_replace('_site_transient_', '', $name));
-            $deleted++;
+            if (count($ids) < $take) {
+                break;
+            }
         }
     }
 
@@ -488,18 +844,48 @@ function cbdc_auto_clean_run_oembed()
 {
     global $wpdb;
 
-    $ids = $wpdb->get_col($wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $wpdb->esc_like('_oembed_') . '%'));
-
-    if (empty($ids)) {
-        return 0;
-    }
-
     $deleted = 0;
-    foreach (array_unique($ids) as $post_id) {
-        $keys = $wpdb->get_col($wpdb->prepare("SELECT meta_key FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s", (int) $post_id, $wpdb->esc_like('_oembed_') . '%'));
-        foreach ((array) $keys as $meta_key) {
-            delete_post_meta((int) $post_id, $meta_key);
-            $deleted++;
+    $budget = cbdc_auto_clean_max_per_run('oembed');
+    $batch = cbdc_auto_clean_batch_size('oembed');
+    $like = $wpdb->esc_like('_oembed_') . '%';
+
+    while ($deleted < $budget) {
+        $take = (int) min($batch, $budget - $deleted);
+
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT meta_id, post_id FROM ' . $wpdb->postmeta . ' WHERE meta_key LIKE %s ORDER BY meta_id ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                $like,
+                $take
+            ),
+            ARRAY_A
+        );
+
+        if (empty($rows)) {
+            break;
+        }
+
+        $post_ids = [];
+
+        foreach ($rows as $row) {
+            $meta_id = isset($row['meta_id']) ? (int) $row['meta_id'] : 0;
+
+            if ($meta_id <= 0) {
+                continue;
+            }
+
+            if (delete_metadata_by_mid('post', $meta_id)) {
+                $deleted++;
+                $post_ids[(int) $row['post_id']] = true;
+            }
+        }
+
+        foreach (array_keys($post_ids) as $post_id) {
+            wp_cache_delete($post_id, 'post_meta');
+        }
+
+        if (count($rows) < $take) {
+            break;
         }
     }
 
@@ -508,38 +894,70 @@ function cbdc_auto_clean_run_oembed()
 
 function cbdc_auto_clean_run_cron()
 {
-    $crons = _get_cron_array();
-
-    if (empty($crons) || !is_array($crons)) {
+    if (!trait_exists('CBDC_Admin_Cron') || !function_exists('cbdc_delete_cron_events')) {
+        cbdc_auto_clean_log('cron: no deletable-item filter available, pass skipped');
         return 0;
     }
 
-    global $wp_filter;
-    $registered = array_keys((array) $wp_filter);
-    $deleted = 0;
+    $runner = new class {
+        use CBDC_Admin_Cron;
 
-    foreach ($crons as $timestamp => $hooks) {
-        foreach ($hooks as $hook => $events) {
-            if (!in_array($hook, $registered, true)) {
-                foreach ($events as $event) {
-                    wp_unschedule_event($timestamp, $hook, isset($event['args']) ? $event['args'] : []);
-                    $deleted++;
-                }
+        protected function get_origin_class($origin, $installed)
+        {
+            return '';
+        }
+
+        protected function get_admin_redirect_url($section, $message)
+        {
+            return admin_url('admin.php');
+        }
+
+        protected function flush_all_caches()
+        {
+            if (function_exists('cbdc_flush_cron_cache')) {
+                cbdc_flush_cron_cache();
             }
         }
+
+        public function collect()
+        {
+            if (method_exists($this, 'collect_deletable_unused_cron')) {
+                $items = (array) $this->collect_deletable_unused_cron();
+            } elseif (method_exists($this, 'collect_deletable_cron_items')) {
+                $items = (array) $this->collect_deletable_cron_items();
+            } else {
+                return [];
+            }
+
+            return method_exists($this, 'filter_deletable_cron_items') ? (array) $this->filter_deletable_cron_items($items) : $items;
+        }
+    };
+
+    $items = $runner->collect();
+
+    if (empty($items)) {
+        return 0;
     }
 
-    return $deleted;
+    $budget = cbdc_auto_clean_max_per_run('cron');
+
+    if (count($items) > $budget) {
+        $items = array_slice($items, 0, $budget);
+    }
+
+    return (int) cbdc_delete_cron_events($items);
 }
 
 function cbdc_auto_clean_unschedule_all()
 {
     foreach (cbdc_auto_clean_get_supported_types() as $type) {
         $hook = cbdc_auto_clean_hook_name($type);
-        $timestamp = wp_next_scheduled($hook);
-        if ($timestamp) {
+
+        while (($timestamp = wp_next_scheduled($hook))) {
             wp_unschedule_event($timestamp, $hook);
         }
+
+        cbdc_auto_clean_release_lock($type);
     }
 }
 
@@ -559,7 +977,11 @@ function cbdc_auto_clean_handle_ajax()
     }
 
     $saved = cbdc_auto_clean_set_schedule($type, $schedule);
-    wp_send_json_success(['schedule' => $saved]);
+
+    wp_send_json_success([
+        'schedule' => $saved,
+        'nextRun' => (int) wp_next_scheduled(cbdc_auto_clean_hook_name($type)),
+    ]);
 }
 add_action('wp_ajax_cbdc_auto_clean_set_schedule', 'cbdc_auto_clean_handle_ajax');
 
@@ -569,22 +991,18 @@ function cbdc_auto_clean_render_select($type, $position = 'right')
     $current = cbdc_auto_clean_get_schedule($type);
     $schedules = cbdc_auto_clean_get_schedules();
     $nonce = wp_create_nonce('cbdc_auto_clean_nonce');
-    $class = 'cbdc-auto-clean-wrapper cbdc-auto-clean-' . esc_attr($position);
+    $class = 'cbdc-auto-clean-wrapper cbdc-auto-clean-' . $position;
 
     echo '<div class="' . esc_attr($class) . '">';
     echo '<select id="cbdc-auto-clean-' .
         esc_attr($type) .
-        '"' .
-        ' data-cbdc-auto-clean-type="' .
+        '" data-cbdc-auto-clean-type="' .
         esc_attr($type) .
-        '"' .
-        ' data-cbdc-auto-clean-nonce="' .
+        '" data-cbdc-auto-clean-nonce="' .
         esc_attr($nonce) .
-        '"' .
-        ' data-cbdc-previous-value="' .
+        '" data-cbdc-previous-value="' .
         esc_attr($current) .
-        '"' .
-        ' class="cbdc-auto-clean-select">';
+        '" class="cbdc-auto-clean-select">';
 
     foreach ($schedules as $value => $slabel) {
         echo '<option value="' . esc_attr($value) . '"' . selected($current, $value, false) . '>' . esc_html($slabel) . '</option>';
@@ -600,12 +1018,15 @@ function cbdc_auto_clean_enqueue_script()
         return;
     }
 
-    $page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : '';
+    $page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
     if (false === strpos($page, 'codingbunny-database-cleaner')) {
         return;
     }
 
-    wp_register_script('cbdc-auto-clean', false, [], null, true);
+    $version = defined('CBDC_PLUGIN_VERSION') ? CBDC_PLUGIN_VERSION : false;
+
+    wp_register_script('cbdc-auto-clean', false, [], $version, true);
     wp_enqueue_script('cbdc-auto-clean');
     wp_add_inline_script(
         'cbdc-auto-clean',

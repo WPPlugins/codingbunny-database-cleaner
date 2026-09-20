@@ -4,7 +4,7 @@ Tags: database, clean, optimize, performance, schedule
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.1
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,7 @@ The plugin attempts to detect the likely origin of database entries — such as 
 * Optimize, repair, and convert tables to InnoDB
 * Delete unused tables
 * Detect table sources
+* Inspect the contents of any table in a paginated viewer
 
 **Options**
 * Delete unused options
@@ -76,6 +77,7 @@ The plugin attempts to detect the likely origin of database entries — such as 
 
 **Action Scheduler**
 * Delete completed, failed, and canceled actions
+* Clean up Action Scheduler logs
 * Scheduled cleanup support
 
 **oEmbed Cache**
@@ -84,11 +86,17 @@ The plugin attempts to detect the likely origin of database entries — such as 
 
 **Full Database Cleanup**
 * Run a complete database cleanup in a single operation
+* Works within a time budget, so it can be run again to continue on very large databases
+
+**Prefix Scanner**
+* Identify which plugin or theme an unknown database prefix belongs to
+* Local pattern and source code scan, with an optional lookup on the WordPress.org directory
 
 **General Tools**
 * Multisite support (per-site or network-wide cleanup)
 * Filtering, searching, and sorting across all modules
 * Paginated results for large datasets
+* Preview the stored value of options, meta keys, transients, and scheduled actions before deleting them
 * Safety confirmations and nonce protection for all actions
 * Option to contribute detection corrections
 
@@ -109,7 +117,7 @@ A video overview of WordPress database cleanup and optimization techniques is av
 
 = 1. Via WordPress dashboard =
 * Go to Plugins → Add New
-* Search for "codingbunny-database-cleaner"
+* Search for "CodingBunny Database Cleaner"
 * Click Install Now and then Activate
 
 = 2. Via upload =
@@ -124,31 +132,56 @@ A video overview of WordPress database cleanup and optimization techniques is av
 * Activate it from the Plugins menu
 
 = After activation =
-Go to Tools → DB Cleaner in your WordPress dashboard
+Open the DB Cleaner menu in your WordPress dashboard sidebar.
 
 == Frequently Asked Questions ==
 
 = Is this plugin safe? =
-All cleanup actions require administrator permissions and are protected by nonces and confirmation prompts. It is still recommended to back up your database before performing any cleanup.
+All cleanup actions require administrator permissions and are protected by nonces and confirmation prompts. Before deleting anything, the plugin checks again that each row is still eligible for removal. It is still recommended to back up your database before performing any cleanup.
 
 = Can deleted data be recovered? =
 No. Deleted data cannot be automatically restored. Always create a backup before cleanup operations.
 
 = Does it support Multisite? =
-Yes. You can clean individual subsites or the entire network.
+Yes. You can clean individual subsites or the entire network. Network-wide operations require network administrator permissions.
 
 = How does detection work? =
 The plugin matches database entries against known patterns to identify their likely origin (plugin, theme, or core). Users can submit corrections to improve accuracy.
 
 = Is it suitable for large databases? =
-Yes. Results are paginated and optimized for performance. For very large databases, incremental cleanup is recommended.
+Yes. Counting, filtering, and sorting are performed by the database itself rather than in PHP, results are paginated, and deletions run in batches within a time budget. For very large databases, running the full cleanup more than once is normal: each run continues where the previous one stopped.
+
+= Does the plugin send any data anywhere? =
+Only inside the Prefix Scanner, and only when you start a scan. The scanner can query the WordPress.org directory, and it can optionally use an external code search service that is disabled until you enable it yourself. In both cases the only thing sent is the prefix you typed. See the "External services" section below for the full details.
 
 = What are the system requirements? =
-PHP 8.2 or later.
+PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these requirements the plugin will not load and will tell you why, leaving the rest of your site untouched.
 
 == Changelog ==
 
-= 1.4.6 – 12/02/2026 =
+= 1.4.7 – 09/17/2026 =
+* Improved: added recognition for additional plugins
+* Improved: rewrote every module for large databases — counting, filtering, sorting, and pagination are now handled by the database instead of loading whole tables into PHP
+* Improved: greatly reduced memory usage and the number of queries needed to display each screen
+* Improved: the cleanup totals in the sidebar are now cached and refreshed automatically when the data changes
+* Improved: rewrote multisite handling across all modules, including network-wide pagination and cleanup
+* Improved: the full database cleanup now runs within a time budget and can be repeated to continue, instead of timing out on large databases
+* Improved: the full database cleanup now deletes posts and comments through the WordPress API, so related data and caches stay consistent
+* Improved: deletions are checked once more before they run, and protected WordPress core entries are never removed
+* Improved: scheduled cleanups are more reliable and no longer leave stale data in the interface
+* Improved: reworked the admin interface — clearer bulk selections, accessible confirmations, keyboard support in the value preview windows
+* Improved: the plugin is now fully translatable, including the interface texts and the summary messages
+* Improved: the Prefix Scanner is faster, caches its results, and can be cancelled while running
+* Improved: the extended code search in the Prefix Scanner is now disabled until you explicitly enable it, and clearly states what is sent and to whom
+* Improved: added a requirements check that prevents the plugin from loading on unsupported PHP or WordPress versions
+* Fixed: corrected the item counts shown in the sidebar and in the individual tabs, which could differ from each other
+* Fixed: expired transients and oEmbed caches are now detected and counted correctly
+* Fixed: deleting orphaned or unused meta no longer leaves related records behind
+* Fixed: sorting and pagination settings no longer interfere between tabs
+* Fixed: several actions could fail silently or report the wrong result message
+* Fixed: scheduled cleanup events are now removed when the plugin is deactivated
+
+= 1.4.6 – 09/12/2026 =
 * Improved: added recognition for additional plugins
 
 = 1.4.5 – 09/02/2026 =
@@ -216,3 +249,72 @@ PHP 8.2 or later.
 
 = 1.0.0 – 06/07/2026 =
 * Initial release
+
+== Upgrade Notice ==
+
+= 1.6.0 =
+Large update: every module was rewritten for speed and reliability on big databases and multisite networks. The extended code search in the Prefix Scanner is now off until you enable it. Back up your database before cleaning, as always.
+
+== External services ==
+
+This plugin can connect to two external services. Both are used only inside the
+**Prefix Scanner** tool (DB Cleaner → Report Match), never during normal database cleaning,
+and never on the front end of your site.
+
+= 1. WordPress.org Plugin and Theme Directory API =
+
+What it is used for: when you run a prefix scan, the plugin queries the official WordPress.org
+directory to find out which published plugin or theme a database prefix belongs to.
+
+What is sent: the prefix you typed into the Prefix Scanner field, and nothing else. No site URL,
+no user data, no database content.
+
+When it is sent: only when you click "Start scan" in the Prefix Scanner, and only after the
+local scans have failed to produce an exact match.
+
+Service provider: WordPress.org, run by the WordPress Foundation.
+Terms of service: https://wordpress.org/about/privacy/
+Privacy policy: https://wordpress.org/about/privacy/
+
+= 2. Veloria code search =
+
+What it is used for: an optional extended search that looks for the prefix inside the published
+source code of plugins and themes that are not installed on your site — the case the local scan
+cannot cover.
+
+What is sent: the prefix you typed into the Prefix Scanner field, and nothing else. No site URL,
+no user data, no database content.
+
+When it is sent: only when you click "Start scan" in the Prefix Scanner, **and only if you have
+explicitly enabled this option**. The option is disabled by default. You can turn it on or off at
+any time from the checkbox in the Prefix Scanner panel; while it is off, no request is made and
+no data leaves your site.
+
+What the service does with it: Veloria stores the search query and its results so that they can
+be revisited, and keeps temporary server logs that include the IP address the request came from.
+Veloria states that it does not sell, share or transfer data to third parties.
+
+Service provider: Veloria (https://veloria.dev)
+Terms of service: https://veloria.dev/terms
+Privacy policy: https://veloria.dev/privacy
+
+= Reporting an unknown match =
+
+The separate "Report Match" form sends an email to the plugin author with only the fields you
+fill in yourself: the item type, the item name, the plugin or theme you associate it with, and
+your notes, plus the plugin, WordPress and PHP version numbers. It is sent through your own
+site's mail system, it carries no site URL and no user data, and nothing is sent unless you
+press the button.
+
+= Controlling this from code =
+
+Site owners and hosts can control both services with filters:
+
+    // Hide the extended code search entirely: the option disappears from the UI.
+    add_filter( 'cbdc_pf_remote_search_available', '__return_false' );
+
+    // Disable the WordPress.org lookup.
+    add_filter( 'cbdc_pf_wporg_search_enabled', '__return_false' );
+
+The consent for the extended code search is stored in the site option
+`cbdc_pf_remote_consent` (`0` = off, which is the default).

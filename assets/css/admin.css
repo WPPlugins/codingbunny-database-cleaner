@@ -223,6 +223,10 @@
     flex-shrink: 0;
 }
 
+.cbdc-tables-integrity {
+	margin-top: 10px;
+}
+
 /* ==========================================================================
    4. BUTTONS
    ========================================================================== */
@@ -696,7 +700,8 @@ input[type="number"],
 .dashicons-database-export,
 .dashicons-performance,
 .dashicons-trash,
-.dashicons-admin-tools {
+.dashicons-admin-tools,
+.dashicons-search {
     font-size: 14px;
     width: 14px;
     height: 14px;

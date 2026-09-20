@@ -5,47 +5,367 @@ if (!defined('ABSPATH')) {
 
 defined('CBDC_TM_DB_CHUNK') || define('CBDC_TM_DB_CHUNK', 1000);
 defined('CBDC_TM_CACHE_TTL') || define('CBDC_TM_CACHE_TTL', 10 * MINUTE_IN_SECONDS);
+defined('CBDC_TM_CACHE_MAX_BYTES') || define('CBDC_TM_CACHE_MAX_BYTES', 4194304);
 defined('CBDC_TM_DELETE_BATCH') || define('CBDC_TM_DELETE_BATCH', 200);
 defined('CBDC_TM_BATCH_DELAY') || define('CBDC_TM_BATCH_DELAY', 0);
 defined('CBDC_TM_MAX_IDS_PER_OPERATION') || define('CBDC_TM_MAX_IDS_PER_OPERATION', 10000);
+defined('CBDC_TM_ORPHAN_ID_LIMIT') || define('CBDC_TM_ORPHAN_ID_LIMIT', 10000);
+defined('CBDC_TM_KEYS_CHUNK') || define('CBDC_TM_KEYS_CHUNK', 500);
+defined('CBDC_TM_MAX_KEYS_IN_QUERY') || define('CBDC_TM_MAX_KEYS_IN_QUERY', 2000);
 defined('CBDC_ENABLE_DB_OPERATIONS_LOG') || define('CBDC_ENABLE_DB_OPERATIONS_LOG', false);
 defined('CBDC_MULTISITE_MAX_SITES') || define('CBDC_MULTISITE_MAX_SITES', 200);
 defined('CBDC_TM_CACHE_KEY_PREFIX') || define('CBDC_TM_CACHE_KEY_PREFIX', 'cbdc_termmeta_');
+defined('CBDC_TM_CACHE_VERSION_OPTION') || define('CBDC_TM_CACHE_VERSION_OPTION', 'cbdc_termmeta_cache_version');
 defined('CBDC_TM_PER_PAGE_DEFAULT') || define('CBDC_TM_PER_PAGE_DEFAULT', 50);
+
+if (!class_exists('CBDC_Cache_Bucket')) {
+    final class CBDC_Cache_Bucket
+    {
+        const MAX_ENTRIES = 250;
+        const MAX_BYTES = 1048576;
+        const GC_INTERVAL = 43200;
+        const GC_OPTION = 'cbdc_cache_bucket_gc';
+
+        private static $data = [];
+        private static $dirty = [];
+        private static $hooked = false;
+
+        private static function transient_key($namespace)
+        {
+            return (string) $namespace . 'bucket';
+        }
+
+        private static function load($namespace)
+        {
+            if (isset(self::$data[$namespace])) {
+                return;
+            }
+
+            $stored = get_site_transient(self::transient_key($namespace));
+            self::$data[$namespace] = is_array($stored) ? $stored : [];
+        }
+
+        public static function get($namespace, $key)
+        {
+            self::load($namespace);
+
+            if (!isset(self::$data[$namespace][$key])) {
+                return false;
+            }
+
+            $entry = self::$data[$namespace][$key];
+
+            if (!is_array($entry) || !array_key_exists('d', $entry)) {
+                return false;
+            }
+
+            if (!empty($entry['e']) && (int) $entry['e'] < time()) {
+                unset(self::$data[$namespace][$key]);
+                self::mark($namespace);
+
+                return false;
+            }
+
+            return $entry['d'];
+        }
+
+        public static function set($namespace, $key, $data, $ttl)
+        {
+            self::load($namespace);
+
+            $ttl = (int) $ttl;
+
+            unset(self::$data[$namespace][$key]);
+
+            self::$data[$namespace][$key] = [
+                'd' => $data,
+                'e' => $ttl > 0 ? time() + $ttl : 0,
+            ];
+
+            self::prune($namespace);
+            self::mark($namespace);
+        }
+
+        public static function reset($namespace = null)
+        {
+            if (null === $namespace) {
+                self::$data = [];
+                self::$dirty = [];
+                return;
+            }
+
+            unset(self::$data[$namespace], self::$dirty[$namespace]);
+        }
+
+        public static function flush($namespace)
+        {
+            self::$data[$namespace] = [];
+            unset(self::$dirty[$namespace]);
+
+            delete_site_transient(self::transient_key($namespace));
+
+            self::gc($namespace);
+        }
+
+        private static function prune($namespace)
+        {
+            $now = time();
+            $bucket = self::$data[$namespace];
+
+            foreach ($bucket as $key => $entry) {
+                if (is_array($entry) && !empty($entry['e']) && (int) $entry['e'] < $now) {
+                    unset($bucket[$key]);
+                }
+            }
+
+            $max = (int) apply_filters('cbdc_cache_bucket_max_entries', self::MAX_ENTRIES, $namespace);
+
+            if ($max > 0 && count($bucket) > $max) {
+                $bucket = array_slice($bucket, -$max, null, true);
+            }
+
+            self::$data[$namespace] = $bucket;
+        }
+
+        private static function mark($namespace)
+        {
+            self::$dirty[$namespace] = true;
+
+            if (!self::$hooked && function_exists('add_action')) {
+                self::$hooked = true;
+                add_action('shutdown', ['CBDC_Cache_Bucket', 'persist'], 0);
+            }
+        }
+
+        public static function persist()
+        {
+            foreach (array_keys(self::$dirty) as $namespace) {
+                $bucket = isset(self::$data[$namespace]) ? self::$data[$namespace] : [];
+
+                if (empty($bucket)) {
+                    delete_site_transient(self::transient_key($namespace));
+                    continue;
+                }
+
+                $max_bytes = (int) apply_filters('cbdc_cache_bucket_max_bytes', self::MAX_BYTES, $namespace);
+
+                while ($max_bytes > 0 && count($bucket) > 1 && strlen((string) maybe_serialize($bucket)) > $max_bytes) {
+                    array_shift($bucket);
+                }
+
+                $now = time();
+                $ttl = 0;
+
+                foreach ($bucket as $entry) {
+                    if (is_array($entry) && !empty($entry['e'])) {
+                        $ttl = max($ttl, (int) $entry['e'] - $now);
+                    } else {
+                        $ttl = max($ttl, DAY_IN_SECONDS);
+                    }
+                }
+
+                set_site_transient(self::transient_key($namespace), $bucket, max(300, $ttl));
+            }
+
+            self::$dirty = [];
+        }
+
+        public static function gc($namespace)
+        {
+            $namespace = (string) $namespace;
+
+            if ('' === $namespace) {
+                return;
+            }
+
+            if (!function_exists('apply_filters') || !apply_filters('cbdc_cache_bucket_gc_enabled', true, $namespace)) {
+                return;
+            }
+
+            $marks = get_site_option(self::GC_OPTION, []);
+            $marks = is_array($marks) ? $marks : [];
+            $last = isset($marks[$namespace]) ? (int) $marks[$namespace] : 0;
+            $interval = (int) apply_filters('cbdc_cache_bucket_gc_interval', self::GC_INTERVAL, $namespace);
+
+            if ($last > 0 && $interval > 0 && time() - $last < $interval) {
+                return;
+            }
+
+            $marks[$namespace] = time();
+            update_site_option(self::GC_OPTION, $marks);
+
+            global $wpdb;
+
+            if (!isset($wpdb) || !is_object($wpdb)) {
+                return;
+            }
+
+            $keep = self::transient_key($namespace);
+            $like = $wpdb->esc_like($namespace) . '%';
+
+            $wpdb->query(
+                $wpdb->prepare(
+                    'DELETE FROM ' .
+                        $wpdb->options .
+                        " WHERE ( option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s )
+					   AND option_name NOT IN ( %s, %s )",
+                    '_site_transient_' . $like,
+                    '_site_transient_timeout_' . $like,
+                    '_transient_' . $like,
+                    '_transient_timeout_' . $like,
+                    '_site_transient_' . $keep,
+                    '_site_transient_timeout_' . $keep
+                )
+            );
+
+            if (is_multisite() && !empty($wpdb->sitemeta)) {
+                $wpdb->query(
+                    $wpdb->prepare(
+                        'DELETE FROM ' .
+                            $wpdb->sitemeta .
+                            " WHERE ( meta_key LIKE %s OR meta_key LIKE %s )
+						   AND meta_key NOT IN ( %s, %s )",
+                        '_site_transient_' . $like,
+                        '_site_transient_timeout_' . $like,
+                        '_site_transient_' . $keep,
+                        '_site_transient_timeout_' . $keep
+                    )
+                );
+            }
+
+            wp_cache_delete('alloptions', 'options');
+        }
+    }
+}
+
+function cbdc_termmeta_state($key, $value = null)
+{
+    static $state = [
+        'skipped' => 0,
+        'protected' => 0,
+    ];
+
+    if (null !== $value) {
+        $state[$key] = $value;
+    }
+
+    return isset($state[$key]) ? $state[$key] : null;
+}
+
+function cbdc_termmeta_log($message)
+{
+    if (!CBDC_ENABLE_DB_OPERATIONS_LOG) {
+        return;
+    }
+
+    error_log('[CBDC Termmeta] ' . (string) $message); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+}
+
+function cbdc_termmeta_cache_version()
+{
+    $version = (int) get_site_option(CBDC_TM_CACHE_VERSION_OPTION, 1);
+    return $version > 0 ? $version : 1;
+}
+
+function cbdc_termmeta_bump_cache_version()
+{
+    update_site_option(CBDC_TM_CACHE_VERSION_OPTION, cbdc_termmeta_cache_version() + 1);
+}
 
 function cbdc_termmeta_cache_key()
 {
     $version = function_exists('cbdc_get_patterns_version') ? (string) cbdc_get_patterns_version() : '0';
-    return CBDC_TM_CACHE_KEY_PREFIX . md5($version);
+    return CBDC_TM_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_termmeta_cache_version());
+}
+
+function cbdc_termmeta_cache_id($suffix)
+{
+    return cbdc_termmeta_cache_key() . '_' . sanitize_key((string) $suffix);
 }
 
 function cbdc_termmeta_cache_get($suffix)
 {
-    $key = cbdc_termmeta_cache_key() . '_' . sanitize_key((string) $suffix);
+    $key = cbdc_termmeta_cache_id($suffix);
+
     $data = wp_cache_get($key, 'cbdc');
-    return false !== $data ? $data : false;
+    if (false !== $data) {
+        return $data;
+    }
+
+    $data = CBDC_Cache_Bucket::get(CBDC_TM_CACHE_KEY_PREFIX, $key);
+    if (false !== $data) {
+        wp_cache_set($key, $data, 'cbdc', CBDC_TM_CACHE_TTL);
+        return $data;
+    }
+
+    return false;
 }
 
-function cbdc_termmeta_cache_set($suffix, $data)
+function cbdc_termmeta_cache_set($suffix, $data, $ttl = null)
 {
-    $key = cbdc_termmeta_cache_key() . '_' . sanitize_key((string) $suffix);
-    wp_cache_set($key, $data, 'cbdc', CBDC_TM_CACHE_TTL);
+    $key = cbdc_termmeta_cache_id($suffix);
+    $ttl = null === $ttl ? (int) CBDC_TM_CACHE_TTL : (int) $ttl;
+
+    wp_cache_set($key, $data, 'cbdc', $ttl);
+
+    $max_bytes = (int) apply_filters('cbdc_tm_cache_max_bytes', CBDC_TM_CACHE_MAX_BYTES, $suffix);
+
+    if ($max_bytes > 0 && strlen((string) maybe_serialize($data)) > $max_bytes) {
+        cbdc_termmeta_log(sprintf('payload "%s" exceeds %d bytes, persistent cache skipped', $suffix, $max_bytes));
+        return;
+    }
+
+    CBDC_Cache_Bucket::set(CBDC_TM_CACHE_KEY_PREFIX, $key, $data, $ttl);
 }
 
 function cbdc_flush_termmeta_cache()
 {
-    wp_cache_delete(cbdc_termmeta_cache_key() . '_site_ids', 'cbdc');
-    wp_cache_flush_group('cbdc');
+    cbdc_termmeta_bump_cache_version();
+    CBDC_Cache_Bucket::flush(CBDC_TM_CACHE_KEY_PREFIX);
+
+    if (function_exists('wp_cache_supports') && wp_cache_supports('flush_group')) {
+        wp_cache_flush_group('cbdc');
+    }
+}
+
+function cbdc_termmeta_user_can_read_network()
+{
+    if (!is_multisite()) {
+        return true;
+    }
+
+    if (!function_exists('is_user_logged_in') || !is_user_logged_in()) {
+        return true;
+    }
+
+    return current_user_can('manage_network');
 }
 
 function cbdc_get_termmeta_site_ids()
 {
+    if (!is_multisite()) {
+        return [(int) get_current_blog_id()];
+    }
+
+    if (!cbdc_termmeta_user_can_read_network()) {
+        return [(int) get_current_blog_id()];
+    }
+
     $cached = cbdc_termmeta_cache_get('site_ids');
-    if (false !== $cached && is_array($cached)) {
+
+    if (false !== $cached && is_array($cached) && !empty($cached)) {
         return $cached;
     }
 
-    $site_ids = is_multisite() ? get_sites(['fields' => 'ids', 'number' => CBDC_MULTISITE_MAX_SITES]) : [get_current_blog_id()];
+    $limit = (int) apply_filters('cbdc_multisite_max_sites', CBDC_MULTISITE_MAX_SITES);
+
+    $site_ids = get_sites([
+        'fields' => 'ids',
+        'number' => $limit > 0 ? $limit : 0,
+        'no_found_rows' => true,
+        'orderby' => 'id',
+        'order' => 'ASC',
+    ]);
 
     $site_ids = array_values(
         array_filter(array_map('intval', (array) $site_ids), static function ($id) {
@@ -53,8 +373,28 @@ function cbdc_get_termmeta_site_ids()
         })
     );
 
-    cbdc_termmeta_cache_set('site_ids', $site_ids);
+    if (empty($site_ids)) {
+        $site_ids = [(int) get_current_blog_id()];
+    }
+
+    cbdc_termmeta_cache_set('site_ids', $site_ids, DAY_IN_SECONDS);
+
     return $site_ids;
+}
+
+function cbdc_termmeta_resolve_site_id($site_id)
+{
+    $site_id = absint($site_id);
+
+    if ($site_id <= 0) {
+        return (int) get_current_blog_id();
+    }
+
+    if ($site_id === (int) get_current_blog_id()) {
+        return $site_id;
+    }
+
+    return in_array($site_id, cbdc_get_termmeta_site_ids(), true) ? $site_id : 0;
 }
 
 function cbdc_termmeta_switch($site_id)
@@ -69,6 +409,28 @@ function cbdc_termmeta_restore()
     if (is_multisite()) {
         restore_current_blog();
     }
+}
+
+function cbdc_get_protected_termmeta_keys()
+{
+    return (array) apply_filters('cbdc_protected_termmeta_keys', []);
+}
+
+function cbdc_is_protected_termmeta_key($meta_key)
+{
+    $meta_key = (string) $meta_key;
+
+    if ('' === $meta_key) {
+        return true;
+    }
+
+    $protected = array_map('strtolower', cbdc_get_protected_termmeta_keys());
+
+    if (!empty($protected) && in_array(strtolower($meta_key), $protected, true)) {
+        return true;
+    }
+
+    return (bool) apply_filters('cbdc_is_protected_termmeta_key', false, $meta_key);
 }
 
 function cbdc_termmeta_allowed_orderby_map()
@@ -87,85 +449,291 @@ function cbdc_termmeta_resolve_orderby($orderby, $order)
 {
     $map = cbdc_termmeta_allowed_orderby_map();
     $orderby_sql = isset($map[$orderby]) ? $map[$orderby] : 'tm.meta_key';
-    $order_sql = strtoupper($order) === 'DESC' ? 'DESC' : 'ASC';
+    $order_sql = 'DESC' === strtoupper((string) $order) ? 'DESC' : 'ASC';
+
     return [$orderby_sql, $order_sql];
+}
+
+function cbdc_termmeta_search_clause($search, $alias = 'tm')
+{
+    global $wpdb;
+
+    $search = sanitize_text_field((string) $search);
+
+    if ('' === $search) {
+        return '';
+    }
+
+    return $wpdb->prepare(' AND ' . $alias . '.meta_key LIKE %s', '%' . $wpdb->esc_like($search) . '%');
+}
+
+function cbdc_termmeta_select_columns()
+{
+    return 'tm.meta_id, tm.term_id, tm.meta_key,
+			LENGTH(tm.meta_value) AS val_len,
+			SUBSTRING(tm.meta_value,1,81) AS meta_preview';
 }
 
 function cbdc_termmeta_count_raw($site_id)
 {
+    $site_id = (int) $site_id;
+    $cache_suffix = 'count_raw_' . $site_id;
+    $cached = cbdc_termmeta_cache_get($cache_suffix);
+
+    if (false !== $cached) {
+        return (int) $cached;
+    }
+
     global $wpdb;
+
     cbdc_termmeta_switch($site_id);
-    $n = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->termmeta}");
+    $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->termmeta);
     cbdc_termmeta_restore();
-    return $n;
+
+    cbdc_termmeta_cache_set($cache_suffix, $count);
+
+    return $count;
+}
+
+function cbdc_termmeta_count_filtered($site_id, $search)
+{
+    $search = sanitize_text_field((string) $search);
+
+    if ('' === $search) {
+        return cbdc_termmeta_count_raw($site_id);
+    }
+
+    $site_id = (int) $site_id;
+    $cache_suffix = 'count_filtered_' . $site_id . '_' . md5($search);
+    $cached = cbdc_termmeta_cache_get($cache_suffix);
+
+    if (false !== $cached) {
+        return (int) $cached;
+    }
+
+    global $wpdb;
+
+    cbdc_termmeta_switch($site_id);
+    $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->termmeta . ' tm WHERE 1=1' . cbdc_termmeta_search_clause($search));
+    cbdc_termmeta_restore();
+
+    cbdc_termmeta_cache_set($cache_suffix, $count);
+
+    return $count;
 }
 
 function cbdc_termmeta_get_distinct_keys($site_id, $search = '')
 {
+    $site_id = (int) $site_id;
+    $search = sanitize_text_field((string) $search);
     $cache_suffix = 'distinct_keys_' . $site_id . '_' . md5($search);
     $cached = cbdc_termmeta_cache_get($cache_suffix);
+
     if (false !== $cached && is_array($cached)) {
         return $cached;
     }
 
     global $wpdb;
+
     cbdc_termmeta_switch($site_id);
-    $search = sanitize_text_field((string) $search);
+
+    $sql = 'SELECT DISTINCT meta_key FROM ' . $wpdb->termmeta;
 
     if ('' !== $search) {
-        $like = '%' . $wpdb->esc_like($search) . '%';
-        $keys = $wpdb->get_col($wpdb->prepare("SELECT DISTINCT meta_key FROM {$wpdb->termmeta} WHERE meta_key LIKE %s", $like));
-    } else {
-        $keys = $wpdb->get_col("SELECT DISTINCT meta_key FROM {$wpdb->termmeta}");
+        $sql .= $wpdb->prepare(' WHERE meta_key LIKE %s', '%' . $wpdb->esc_like($search) . '%');
+    }
+
+    $keys = array_values(array_filter(array_map('strval', (array) $wpdb->get_col($sql))));
+    $wpdb->flush();
+
+    cbdc_termmeta_restore();
+
+    cbdc_termmeta_cache_set($cache_suffix, $keys);
+
+    return $keys;
+}
+
+function cbdc_termmeta_count_orphans($site_id, $search = '')
+{
+    $site_id = (int) $site_id;
+    $search = sanitize_text_field((string) $search);
+    $cache_suffix = 'orphan_count_' . $site_id . '_' . md5($search);
+    $cached = cbdc_termmeta_cache_get($cache_suffix);
+
+    if (false !== $cached) {
+        return (int) $cached;
+    }
+
+    global $wpdb;
+
+    cbdc_termmeta_switch($site_id);
+
+    $count = (int) $wpdb->get_var(
+        'SELECT COUNT(*) FROM ' . $wpdb->termmeta . ' tm LEFT JOIN ' . $wpdb->terms . ' t ON t.term_id = tm.term_id WHERE t.term_id IS NULL' . cbdc_termmeta_search_clause($search)
+    );
+
+    cbdc_termmeta_restore();
+
+    cbdc_termmeta_cache_set($cache_suffix, $count);
+
+    return $count;
+}
+
+function cbdc_termmeta_fetch_orphan_page($site_id, $limit, $offset, $orderby, $order, $search = '')
+{
+    global $wpdb;
+
+    list($orderby_sql, $order_sql) = cbdc_termmeta_resolve_orderby($orderby, $order);
+
+    cbdc_termmeta_switch($site_id);
+
+    $sql =
+        'SELECT ' .
+        cbdc_termmeta_select_columns() .
+        ' FROM ' .
+        $wpdb->termmeta .
+        ' tm LEFT JOIN ' .
+        $wpdb->terms .
+        ' t ON t.term_id = tm.term_id WHERE t.term_id IS NULL' .
+        cbdc_termmeta_search_clause($search) .
+        ' ORDER BY ' .
+        $orderby_sql .
+        ' ' .
+        $order_sql .
+        $wpdb->prepare(' LIMIT %d OFFSET %d', max(1, (int) $limit), max(0, (int) $offset));
+
+    $rows = (array) $wpdb->get_results($sql, ARRAY_A);
+
+    cbdc_termmeta_restore();
+
+    return $rows;
+}
+
+function cbdc_termmeta_orphan_map_for_ids($site_id, array $meta_ids)
+{
+    $meta_ids = array_values(array_unique(array_filter(array_map('intval', $meta_ids))));
+
+    if (empty($meta_ids)) {
+        return [];
+    }
+
+    global $wpdb;
+
+    cbdc_termmeta_switch($site_id);
+
+    $map = [];
+
+    foreach (array_chunk($meta_ids, max(1, (int) CBDC_TM_KEYS_CHUNK)) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
+        $sql = $wpdb->prepare(
+            'SELECT tm.meta_id FROM ' . $wpdb->termmeta . ' tm LEFT JOIN ' . $wpdb->terms . ' t ON t.term_id = tm.term_id WHERE t.term_id IS NULL AND tm.meta_id IN (' . $placeholders . ')',
+            $chunk
+        );
+
+        foreach ((array) $wpdb->get_col($sql) as $id) {
+            $map[(int) $id] = true;
+        }
     }
 
     cbdc_termmeta_restore();
-    $keys = (array) $keys;
-    cbdc_termmeta_cache_set($cache_suffix, $keys);
-    return $keys;
+
+    return $map;
 }
 
 function cbdc_termmeta_get_orphaned_meta_ids($site_id, $search = '')
 {
-    global $wpdb;
+    $site_id = (int) $site_id;
+    $search = sanitize_text_field((string) $search);
     $cache_suffix = 'orphaned_ids_' . $site_id . '_' . md5($search);
     $cached = cbdc_termmeta_cache_get($cache_suffix);
+
     if (false !== $cached && is_array($cached)) {
         return $cached;
     }
 
-    cbdc_termmeta_switch($site_id);
-    $search = sanitize_text_field((string) $search);
+    global $wpdb;
 
-    if ('' !== $search) {
-        $like = '%' . $wpdb->esc_like($search) . '%';
-        $ids = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT tm.meta_id FROM {$wpdb->termmeta} tm
-				 LEFT JOIN {$wpdb->terms} t ON t.term_id = tm.term_id
-				 WHERE t.term_id IS NULL AND tm.meta_key LIKE %s",
-                $like
-            )
-        );
-    } else {
-        $ids = $wpdb->get_col(
-            "SELECT tm.meta_id FROM {$wpdb->termmeta} tm
-			 LEFT JOIN {$wpdb->terms} t ON t.term_id = tm.term_id
-			 WHERE t.term_id IS NULL"
-        );
+    $limit = (int) apply_filters('cbdc_tm_orphan_id_limit', CBDC_TM_ORPHAN_ID_LIMIT);
+
+    cbdc_termmeta_switch($site_id);
+
+    $sql =
+        'SELECT tm.meta_id FROM ' .
+        $wpdb->termmeta .
+        ' tm LEFT JOIN ' .
+        $wpdb->terms .
+        ' t ON t.term_id = tm.term_id WHERE t.term_id IS NULL' .
+        cbdc_termmeta_search_clause($search) .
+        ' ORDER BY tm.meta_id ASC';
+
+    if ($limit > 0) {
+        $sql .= $wpdb->prepare(' LIMIT %d', $limit);
     }
 
+    $ids = array_map('intval', (array) $wpdb->get_col($sql));
+    $wpdb->flush();
+
     cbdc_termmeta_restore();
-    $ids = array_map('intval', (array) $ids);
+
+    if ($limit > 0 && count($ids) >= $limit) {
+        cbdc_termmeta_log(sprintf('orphan id list truncated at %d for site %d, use cbdc_termmeta_count_orphans() for the real total', $limit, $site_id));
+    }
+
     cbdc_termmeta_cache_set($cache_suffix, $ids);
+
     return $ids;
+}
+
+function cbdc_termmeta_resolve_origin($meta_key)
+{
+    static $memo = [];
+
+    $meta_key = (string) $meta_key;
+
+    if (array_key_exists($meta_key, $memo)) {
+        return $memo[$meta_key];
+    }
+
+    $det = function_exists('cbdc_guess_origin_details') ? cbdc_guess_origin_details($meta_key, 'termmeta') : [];
+    $origins_matched = isset($det['origins']) ? (array) $det['origins'] : [];
+    $patterns_all = isset($det['patterns']) ? (array) $det['patterns'] : [];
+
+    if (function_exists('cbdc_filter_active_origins')) {
+        $origins_matched = cbdc_filter_active_origins($origins_matched, ['needle' => $meta_key, 'type' => 'termmeta']);
+    }
+
+    $origins_matched = array_values(array_unique(array_filter($origins_matched)));
+    $origin = !empty($origins_matched) ? (string) $origins_matched[0] : 'Unknown';
+    $pattern = !empty($patterns_all) ? (string) $patterns_all[0] : '';
+
+    $installed = false;
+
+    if (function_exists('cbdc_is_origin_installed')) {
+        foreach ($origins_matched as $o) {
+            if (cbdc_is_origin_installed($o, ['needle' => $meta_key, 'type' => 'termmeta', 'origins_matched' => $origins_matched])) {
+                $installed = true;
+                break;
+            }
+        }
+    }
+
+    return $memo[$meta_key] = [
+        'origin' => $origin,
+        'installed' => $installed ? 1 : 0,
+        'origins_matched' => $origins_matched,
+        'patterns_matched' => $patterns_all,
+        'pattern' => $pattern,
+    ];
 }
 
 function cbdc_termmeta_classify_keys($site_id, $search = '')
 {
+    $site_id = (int) $site_id;
+    $search = sanitize_text_field((string) $search);
     $cache_suffix = 'classified_' . $site_id . '_' . md5($search);
     $cached = cbdc_termmeta_cache_get($cache_suffix);
-    if (false !== $cached && is_array($cached)) {
+
+    if (false !== $cached && is_array($cached) && isset($cached['used'], $cached['not-used'], $cached['unknown'])) {
         return $cached;
     }
 
@@ -177,267 +745,234 @@ function cbdc_termmeta_classify_keys($site_id, $search = '')
     ];
 
     foreach (cbdc_termmeta_get_distinct_keys($site_id, $search) as $meta_key) {
+        if (function_exists('cbdc_is_force_deletable') && cbdc_is_force_deletable($meta_key, 'termmeta')) {
+            continue;
+        }
+
+        if (cbdc_is_protected_termmeta_key($meta_key)) {
+            $buckets['used'][] = $meta_key;
+            continue;
+        }
+
         $oc = cbdc_termmeta_resolve_origin($meta_key);
         $origins = !empty($oc['origins_matched']) ? $oc['origins_matched'] : [$oc['origin']];
         $origins = array_values(array_unique(array_filter($origins)));
 
-        $is_unknown = empty($origins) || (1 === count($origins) && 'Unknown' === (string) $origins[0]);
-
-        if ($is_unknown) {
+        if (empty($origins) || (1 === count($origins) && 'Unknown' === (string) $origins[0])) {
             $buckets['unknown'][] = $meta_key;
             continue;
         }
 
-        $installed = false;
-        if (function_exists('cbdc_is_origin_installed')) {
-            foreach ($origins as $o) {
-                if (cbdc_is_origin_installed($o, ['needle' => $meta_key, 'type' => 'termmeta'])) {
-                    $installed = true;
-                    break;
-                }
-            }
-        }
-
-        $buckets[$installed ? 'used' : 'not-used'][] = $meta_key;
+        $buckets[$oc['installed'] ? 'used' : 'not-used'][] = $meta_key;
     }
 
     cbdc_termmeta_cache_set($cache_suffix, $buckets);
+
     return $buckets;
 }
 
-function cbdc_termmeta_count_filtered($site_id, $search)
+function cbdc_termmeta_cap_key_list(array $items)
 {
-    global $wpdb;
-    cbdc_termmeta_switch($site_id);
-    $search = sanitize_text_field((string) $search);
+    $max = (int) apply_filters('cbdc_tm_max_keys_in_query', CBDC_TM_MAX_KEYS_IN_QUERY);
 
-    if ('' !== $search) {
-        $like = '%' . $wpdb->esc_like($search) . '%';
-        $n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->termmeta} tm WHERE tm.meta_key LIKE %s", $like));
-    } else {
-        $n = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->termmeta} tm WHERE 1=1");
+    if ($max > 0 && count($items) > $max) {
+        cbdc_termmeta_log(sprintf('key list capped at %d of %d for a single query', $max, count($items)));
+        return array_slice($items, 0, $max);
+    }
+
+    return $items;
+}
+
+function cbdc_termmeta_count_enhanced($site_id)
+{
+    $site_id = (int) $site_id;
+    $cache_suffix = 'enhanced_count_' . $site_id;
+    $cached = cbdc_termmeta_cache_get($cache_suffix);
+
+    if (false !== $cached) {
+        return (int) $cached;
+    }
+
+    global $wpdb;
+
+    $meta_keys = array_values(array_unique(array_map('strval', cbdc_termmeta_classify_keys($site_id, '')['not-used'])));
+
+    cbdc_termmeta_switch($site_id);
+
+    $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->termmeta . ' tm LEFT JOIN ' . $wpdb->terms . ' t ON t.term_id = tm.term_id WHERE t.term_id IS NULL'); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+    foreach (array_chunk($meta_keys, max(1, (int) CBDC_TM_KEYS_CHUNK)) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '%s'));
+        $count += (int) $wpdb->get_var(
+            $wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->termmeta . ' tm INNER JOIN ' . $wpdb->terms . ' t ON t.term_id = tm.term_id WHERE tm.meta_key IN (' . $placeholders . ')', $chunk) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     }
 
     cbdc_termmeta_restore();
-    return $n;
+
+    cbdc_termmeta_cache_set($cache_suffix, $count);
+
+    return $count;
 }
 
 function cbdc_termmeta_count_by_keys($site_id, array $meta_keys, $search = '')
 {
-    global $wpdb;
-
     if (empty($meta_keys)) {
         return 0;
     }
 
-    cbdc_termmeta_switch($site_id);
-    $meta_keys = array_map('sanitize_text_field', $meta_keys);
-    $placeholders = implode(',', array_fill(0, count($meta_keys), '%s'));
-    $search = sanitize_text_field((string) $search);
+    global $wpdb;
 
-    if ('' !== $search) {
-        $like = '%' . $wpdb->esc_like($search) . '%';
-        $params = array_merge([$like], $meta_keys);
-        $n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->termmeta} tm WHERE tm.meta_key LIKE %s AND tm.meta_key IN ($placeholders)", $params));
-    } else {
-        $n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->termmeta} tm WHERE tm.meta_key IN ($placeholders)", $meta_keys));
+    $meta_keys = array_values(array_unique(array_map('strval', $meta_keys)));
+    $search_clause = cbdc_termmeta_search_clause($search);
+
+    cbdc_termmeta_switch($site_id);
+
+    $count = 0;
+
+    foreach (array_chunk($meta_keys, max(1, (int) CBDC_TM_KEYS_CHUNK)) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '%s'));
+        $sql = $wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->termmeta . ' tm WHERE tm.meta_key IN (' . $placeholders . ')', $chunk);
+        $count += (int) $wpdb->get_var($sql . $search_clause);
     }
 
     cbdc_termmeta_restore();
-    return $n;
+
+    return $count;
 }
 
 function cbdc_termmeta_count_by_ids($site_id, array $meta_ids, $search = '')
 {
-    global $wpdb;
-
     if (empty($meta_ids)) {
         return 0;
     }
 
-    cbdc_termmeta_switch($site_id);
-    $meta_ids = array_map('intval', $meta_ids);
-    $ids_placeholders = implode(',', array_fill(0, count($meta_ids), '%d'));
-    $search = sanitize_text_field((string) $search);
+    global $wpdb;
 
-    if ('' !== $search) {
-        $like = '%' . $wpdb->esc_like($search) . '%';
-        $params = array_merge([$like], $meta_ids);
-        $n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->termmeta} tm WHERE tm.meta_key LIKE %s AND tm.meta_id IN ($ids_placeholders)", $params));
-    } else {
-        $n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->termmeta} tm WHERE tm.meta_id IN ($ids_placeholders)", $meta_ids));
+    $meta_ids = array_values(array_unique(array_filter(array_map('intval', $meta_ids))));
+    $search_clause = cbdc_termmeta_search_clause($search);
+
+    cbdc_termmeta_switch($site_id);
+
+    $count = 0;
+
+    foreach (array_chunk($meta_ids, max(1, (int) CBDC_TM_KEYS_CHUNK)) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
+        $sql = $wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->termmeta . ' tm WHERE tm.meta_id IN (' . $placeholders . ')', $chunk);
+        $count += (int) $wpdb->get_var($sql . $search_clause);
     }
 
     cbdc_termmeta_restore();
-    return $n;
+
+    return $count;
 }
 
 function cbdc_termmeta_fetch_page($site_id, $limit, $offset, $orderby, $order, $search)
 {
     global $wpdb;
-    cbdc_termmeta_switch($site_id);
 
     list($orderby_sql, $order_sql) = cbdc_termmeta_resolve_orderby($orderby, $order);
 
-    $limit = (int) $limit;
-    $offset = (int) $offset;
-    $search = sanitize_text_field((string) $search);
+    cbdc_termmeta_switch($site_id);
 
-    if ('' !== $search) {
-        $like = '%' . $wpdb->esc_like($search) . '%';
-        $sql = $wpdb->prepare(
-            "SELECT tm.meta_id, tm.term_id, tm.meta_key,
-				LENGTH(tm.meta_value)         AS val_len,
-				SUBSTRING(tm.meta_value,1,81) AS meta_preview
-			 FROM {$wpdb->termmeta} tm
-			 WHERE tm.meta_key LIKE %s
-			 ORDER BY {$orderby_sql} {$order_sql}
-			 LIMIT %d OFFSET %d",
-            $like,
-            $limit,
-            $offset
-        );
-    } else {
-        $sql = $wpdb->prepare(
-            "SELECT tm.meta_id, tm.term_id, tm.meta_key,
-				LENGTH(tm.meta_value)         AS val_len,
-				SUBSTRING(tm.meta_value,1,81) AS meta_preview
-			 FROM {$wpdb->termmeta} tm
-			 WHERE 1=1
-			 ORDER BY {$orderby_sql} {$order_sql}
-			 LIMIT %d OFFSET %d",
-            $limit,
-            $offset
-        );
-    }
+    $sql =
+        'SELECT ' .
+        cbdc_termmeta_select_columns() .
+        ' FROM ' .
+        $wpdb->termmeta .
+        ' tm WHERE 1=1' .
+        cbdc_termmeta_search_clause($search) .
+        ' ORDER BY ' .
+        $orderby_sql .
+        ' ' .
+        $order_sql .
+        $wpdb->prepare(' LIMIT %d OFFSET %d', max(1, (int) $limit), max(0, (int) $offset));
 
-    $results = $wpdb->get_results($sql, ARRAY_A);
+    $rows = (array) $wpdb->get_results($sql, ARRAY_A);
+
     cbdc_termmeta_restore();
-    return is_array($results) ? $results : [];
+
+    return $rows;
 }
 
 function cbdc_termmeta_fetch_page_by_keys($site_id, $limit, $offset, $orderby, $order, array $meta_keys, $search = '')
 {
-    global $wpdb;
-
     if (empty($meta_keys)) {
         return [];
     }
 
-    cbdc_termmeta_switch($site_id);
-    $meta_keys = array_map('sanitize_text_field', $meta_keys);
-    $keys_placeholders = implode(',', array_fill(0, count($meta_keys), '%s'));
-    $search = sanitize_text_field((string) $search);
+    global $wpdb;
+
+    $meta_keys = cbdc_termmeta_cap_key_list(array_values(array_unique(array_map('strval', $meta_keys))));
+    $placeholders = implode(',', array_fill(0, count($meta_keys), '%s'));
 
     list($orderby_sql, $order_sql) = cbdc_termmeta_resolve_orderby($orderby, $order);
 
-    if ('' !== $search) {
-        $like = '%' . $wpdb->esc_like($search) . '%';
-        $params = array_merge([$like], $meta_keys, [(int) $limit, (int) $offset]);
-        $sql = $wpdb->prepare(
-            "SELECT tm.meta_id, tm.term_id, tm.meta_key,
-				LENGTH(tm.meta_value)         AS val_len,
-				SUBSTRING(tm.meta_value,1,81) AS meta_preview
-			 FROM {$wpdb->termmeta} tm
-			 WHERE tm.meta_key LIKE %s
-			   AND tm.meta_key IN ($keys_placeholders)
-			 ORDER BY {$orderby_sql} {$order_sql}
-			 LIMIT %d OFFSET %d",
-            $params
-        );
-    } else {
-        $params = array_merge($meta_keys, [(int) $limit, (int) $offset]);
-        $sql = $wpdb->prepare(
-            "SELECT tm.meta_id, tm.term_id, tm.meta_key,
-				LENGTH(tm.meta_value)         AS val_len,
-				SUBSTRING(tm.meta_value,1,81) AS meta_preview
-			 FROM {$wpdb->termmeta} tm
-			 WHERE tm.meta_key IN ($keys_placeholders)
-			 ORDER BY {$orderby_sql} {$order_sql}
-			 LIMIT %d OFFSET %d",
-            $params
-        );
-    }
+    cbdc_termmeta_switch($site_id);
 
-    $results = $wpdb->get_results($sql, ARRAY_A);
+    $sql =
+        $wpdb->prepare('SELECT ' . cbdc_termmeta_select_columns() . ' FROM ' . $wpdb->termmeta . ' tm WHERE tm.meta_key IN (' . $placeholders . ')', $meta_keys) .
+        cbdc_termmeta_search_clause($search) .
+        ' ORDER BY ' .
+        $orderby_sql .
+        ' ' .
+        $order_sql .
+        $wpdb->prepare(' LIMIT %d OFFSET %d', max(1, (int) $limit), max(0, (int) $offset));
+
+    $rows = (array) $wpdb->get_results($sql, ARRAY_A);
+
     cbdc_termmeta_restore();
-    return is_array($results) ? $results : [];
+
+    return $rows;
 }
 
 function cbdc_termmeta_fetch_page_by_ids($site_id, $limit, $offset, $orderby, $order, array $meta_ids, $search = '')
 {
-    global $wpdb;
-
     if (empty($meta_ids)) {
         return [];
     }
 
-    cbdc_termmeta_switch($site_id);
-    $meta_ids = array_map('intval', $meta_ids);
-    $ids_placeholders = implode(',', array_fill(0, count($meta_ids), '%d'));
-    $search = sanitize_text_field((string) $search);
+    global $wpdb;
+
+    $meta_ids = cbdc_termmeta_cap_key_list(array_values(array_unique(array_filter(array_map('intval', $meta_ids)))));
+    $placeholders = implode(',', array_fill(0, count($meta_ids), '%d'));
 
     list($orderby_sql, $order_sql) = cbdc_termmeta_resolve_orderby($orderby, $order);
 
-    if ('' !== $search) {
-        $like = '%' . $wpdb->esc_like($search) . '%';
-        $params = array_merge([$like], $meta_ids, [(int) $limit, (int) $offset]);
-        $sql = $wpdb->prepare(
-            "SELECT tm.meta_id, tm.term_id, tm.meta_key,
-				LENGTH(tm.meta_value)         AS val_len,
-				SUBSTRING(tm.meta_value,1,81) AS meta_preview
-			 FROM {$wpdb->termmeta} tm
-			 WHERE tm.meta_key LIKE %s
-			   AND tm.meta_id IN ($ids_placeholders)
-			 ORDER BY {$orderby_sql} {$order_sql}
-			 LIMIT %d OFFSET %d",
-            $params
-        );
-    } else {
-        $params = array_merge($meta_ids, [(int) $limit, (int) $offset]);
-        $sql = $wpdb->prepare(
-            "SELECT tm.meta_id, tm.term_id, tm.meta_key,
-				LENGTH(tm.meta_value)         AS val_len,
-				SUBSTRING(tm.meta_value,1,81) AS meta_preview
-			 FROM {$wpdb->termmeta} tm
-			 WHERE tm.meta_id IN ($ids_placeholders)
-			 ORDER BY {$orderby_sql} {$order_sql}
-			 LIMIT %d OFFSET %d",
-            $params
-        );
-    }
+    cbdc_termmeta_switch($site_id);
 
-    $results = $wpdb->get_results($sql, ARRAY_A);
+    $sql =
+        $wpdb->prepare('SELECT ' . cbdc_termmeta_select_columns() . ' FROM ' . $wpdb->termmeta . ' tm WHERE tm.meta_id IN (' . $placeholders . ')', $meta_ids) .
+        cbdc_termmeta_search_clause($search) .
+        ' ORDER BY ' .
+        $orderby_sql .
+        ' ' .
+        $order_sql .
+        $wpdb->prepare(' LIMIT %d OFFSET %d', max(1, (int) $limit), max(0, (int) $offset));
+
+    $rows = (array) $wpdb->get_results($sql, ARRAY_A);
+
     cbdc_termmeta_restore();
-    return is_array($results) ? $results : [];
+
+    return $rows;
 }
 
-function cbdc_termmeta_resolve_origin($meta_key)
+function cbdc_termmeta_enrich_rows(array $raw_rows, $site_id, $orphaned_id_map = null)
 {
-    $det = function_exists('cbdc_guess_origin_details') ? cbdc_guess_origin_details($meta_key, 'termmeta') : [];
-    $origins_matched = isset($det['origins']) ? (array) $det['origins'] : [];
-    $patterns_all = isset($det['patterns']) ? (array) $det['patterns'] : [];
-
-    if (function_exists('cbdc_filter_active_origins')) {
-        $origins_matched = cbdc_filter_active_origins($origins_matched, ['needle' => $meta_key, 'type' => 'termmeta']);
+    if (empty($raw_rows)) {
+        return [];
     }
 
-    $origin = !empty($origins_matched) ? (string) $origins_matched[0] : 'Unknown';
-    $pattern = !empty($patterns_all) ? (string) $patterns_all[0] : '';
-    $installed = function_exists('cbdc_is_origin_installed') ? cbdc_is_origin_installed($origin, ['needle' => $meta_key, 'type' => 'termmeta']) : false;
+    if (null === $orphaned_id_map) {
+        $orphaned_id_map = cbdc_termmeta_orphan_map_for_ids(
+            $site_id,
+            array_map(static function ($row) {
+                return isset($row['meta_id']) ? (int) $row['meta_id'] : 0;
+            }, $raw_rows)
+        );
+    }
 
-    return [
-        'origin' => $origin,
-        'installed' => $installed ? 1 : 0,
-        'origins_matched' => $origins_matched,
-        'patterns_matched' => $patterns_all,
-        'pattern' => $pattern,
-    ];
-}
-
-function cbdc_termmeta_enrich_rows(array $raw_rows, $site_id, array $orphaned_id_map = [])
-{
-    $origin_cache = [];
+    $orphaned_id_map = (array) $orphaned_id_map;
     $enriched = [];
 
     foreach ($raw_rows as $row) {
@@ -451,11 +986,7 @@ function cbdc_termmeta_enrich_rows(array $raw_rows, $site_id, array $orphaned_id
             continue;
         }
 
-        if (!isset($origin_cache[$meta_key])) {
-            $origin_cache[$meta_key] = cbdc_termmeta_resolve_origin($meta_key);
-        }
-
-        $oc = $origin_cache[$meta_key];
+        $oc = cbdc_termmeta_resolve_origin($meta_key);
         $preview = mb_strlen($raw_preview, 'UTF-8') > 80 ? mb_substr($raw_preview, 0, 80, 'UTF-8') . '…' : $raw_preview;
 
         $enriched[] = [
@@ -470,7 +1001,8 @@ function cbdc_termmeta_enrich_rows(array $raw_rows, $site_id, array $orphaned_id
             'patterns_matched' => $oc['patterns_matched'],
             'installed' => $oc['installed'],
             'orphaned' => isset($orphaned_id_map[$meta_id]) ? 1 : 0,
-            'site_id' => $site_id,
+            'protected' => cbdc_is_protected_termmeta_key($meta_key) ? 1 : 0,
+            'site_id' => (int) $site_id,
         ];
     }
 
@@ -480,17 +1012,27 @@ function cbdc_termmeta_enrich_rows(array $raw_rows, $site_id, array $orphaned_id
 function cbdc_get_termmeta_summary()
 {
     $cached = cbdc_termmeta_cache_get('summary');
-    if (false !== $cached && is_array($cached)) {
+
+    if (false !== $cached && is_array($cached) && isset($cached['orphaned'])) {
         return $cached;
     }
 
     $total = 0;
+    $orphaned = 0;
+
     foreach (cbdc_get_termmeta_site_ids() as $site_id) {
         $total += cbdc_termmeta_count_raw($site_id);
+        $orphaned += cbdc_termmeta_count_orphans($site_id, '');
     }
 
-    $summary = ['total' => $total];
+    $summary = [
+        'total' => $total,
+        'count' => $total,
+        'orphaned' => $orphaned,
+    ];
+
     cbdc_termmeta_cache_set('summary', $summary);
+
     return $summary;
 }
 
@@ -503,21 +1045,93 @@ function cbdc_get_termmeta_count()
 function cbdc_get_termmeta_info()
 {
     $all = [];
+
     foreach (cbdc_get_termmeta_site_ids() as $site_id) {
         $total = cbdc_termmeta_count_raw($site_id);
-        $orphaned_ids = cbdc_termmeta_get_orphaned_meta_ids($site_id);
-        $orphaned_id_map = array_flip($orphaned_ids);
         $offset = 0;
+
         while ($offset < $total) {
-            $raw = cbdc_termmeta_fetch_page($site_id, CBDC_TM_DB_CHUNK, $offset, 'meta_key', 'asc', '');
+            $raw = cbdc_termmeta_fetch_page($site_id, CBDC_TM_DB_CHUNK, $offset, 'meta_id', 'asc', '');
+
             if (empty($raw)) {
                 break;
             }
-            $all = array_merge($all, cbdc_termmeta_enrich_rows($raw, $site_id, $orphaned_id_map));
+
+            foreach (cbdc_termmeta_enrich_rows($raw, $site_id) as $row) {
+                $all[] = $row;
+            }
+
             $offset += CBDC_TM_DB_CHUNK;
         }
     }
+
     return $all;
+}
+
+function cbdc_termmeta_collect_term_ids($site_id, array $meta_ids)
+{
+    if (empty($meta_ids)) {
+        return [];
+    }
+
+    global $wpdb;
+
+    $term_ids = [];
+
+    foreach (array_chunk($meta_ids, max(1, (int) CBDC_TM_KEYS_CHUNK)) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
+        $sql = $wpdb->prepare('SELECT DISTINCT term_id FROM ' . $wpdb->termmeta . ' WHERE meta_id IN (' . $placeholders . ')', $chunk);
+
+        foreach ((array) $wpdb->get_col($sql) as $tid) {
+            $term_ids[(int) $tid] = true;
+        }
+    }
+
+    return array_keys($term_ids);
+}
+
+function cbdc_termmeta_filter_protected_ids($site_id, array $meta_ids)
+{
+    if (empty($meta_ids)) {
+        return [];
+    }
+
+    global $wpdb;
+
+    $allowed = [];
+    $blocked = 0;
+
+    foreach (array_chunk($meta_ids, max(1, (int) CBDC_TM_KEYS_CHUNK)) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
+        $sql = $wpdb->prepare(
+            'SELECT tm.meta_id, tm.meta_key, t.term_id AS owner FROM ' . $wpdb->termmeta . ' tm LEFT JOIN ' . $wpdb->terms . ' t ON t.term_id = tm.term_id WHERE tm.meta_id IN (' . $placeholders . ')',
+            $chunk
+        );
+
+        foreach ((array) $wpdb->get_results($sql, ARRAY_A) as $row) {
+            $meta_id = isset($row['meta_id']) ? (int) $row['meta_id'] : 0;
+
+            if ($meta_id <= 0) {
+                continue;
+            }
+
+            $is_orphan = !isset($row['owner']) || null === $row['owner'];
+
+            if (!$is_orphan && cbdc_is_protected_termmeta_key(isset($row['meta_key']) ? $row['meta_key'] : '')) {
+                $blocked++;
+                cbdc_termmeta_log(sprintf('protected termmeta row skipped: %s (meta_id %d)', isset($row['meta_key']) ? $row['meta_key'] : '', $meta_id));
+                continue;
+            }
+
+            $allowed[] = $meta_id;
+        }
+    }
+
+    if ($blocked > 0) {
+        cbdc_termmeta_state('protected', (int) cbdc_termmeta_state('protected') + $blocked);
+    }
+
+    return $allowed;
 }
 
 function cbdc_delete_termmeta_by_ids($meta_ids_with_site)
@@ -526,48 +1140,84 @@ function cbdc_delete_termmeta_by_ids($meta_ids_with_site)
         return 0;
     }
 
-    global $wpdb;
-    $multisite = is_multisite();
-    $deleted = 0;
     $by_site = [];
 
-    foreach ($meta_ids_with_site as $row) {
-        $site = isset($row['site_id']) ? absint($row['site_id']) : get_current_blog_id();
+    foreach ((array) $meta_ids_with_site as $row) {
+        $site = isset($row['site_id']) ? cbdc_termmeta_resolve_site_id($row['site_id']) : (int) get_current_blog_id();
         $mid = isset($row['meta_id']) ? (int) $row['meta_id'] : 0;
-        if ($mid > 0) {
-            $by_site[$site][] = $mid;
+
+        if ($site > 0 && $mid > 0) {
+            $by_site[$site][$mid] = true;
         }
     }
 
-    foreach ($by_site as $site_id => $meta_ids) {
-        if ($multisite) {
-            switch_to_blog($site_id);
+    if (empty($by_site)) {
+        return 0;
+    }
+
+    $max = (int) apply_filters('cbdc_tm_max_ids_per_operation', CBDC_TM_MAX_IDS_PER_OPERATION);
+    $budget = $max > 0 ? $max : PHP_INT_MAX;
+    $requested = 0;
+
+    foreach ($by_site as $ids) {
+        $requested += count($ids);
+    }
+
+    global $wpdb;
+
+    $batch = max(1, (int) apply_filters('cbdc_tm_delete_batch', CBDC_TM_DELETE_BATCH));
+    $delay = max(0, (int) apply_filters('cbdc_tm_batch_delay', CBDC_TM_BATCH_DELAY));
+    $deleted = 0;
+    $processed = 0;
+
+    foreach ($by_site as $site_id => $id_map) {
+        if ($budget <= 0) {
+            break;
         }
 
-        $ids = array_values(array_unique(array_filter(array_map('intval', $meta_ids))));
-        $max = (int) apply_filters('cbdc_tm_max_ids_per_operation', CBDC_TM_MAX_IDS_PER_OPERATION);
-        if (count($ids) > $max) {
-            $ids = array_slice($ids, 0, $max);
+        $ids = array_slice(array_keys($id_map), 0, $budget);
+
+        cbdc_termmeta_switch($site_id);
+
+        $ids = cbdc_termmeta_filter_protected_ids($site_id, $ids);
+
+        if (empty($ids)) {
+            cbdc_termmeta_restore();
+            continue;
         }
 
-        $batch = max(1, (int) apply_filters('cbdc_tm_delete_batch', CBDC_TM_DELETE_BATCH));
-        $delay = (int) apply_filters('cbdc_tm_batch_delay', CBDC_TM_BATCH_DELAY);
+        $budget -= count($ids);
+        $processed += count($ids);
+        $term_ids = cbdc_termmeta_collect_term_ids($site_id, $ids);
 
-        foreach (array_chunk($ids, $batch) as $chunk) {
+        $chunks = array_chunk($ids, $batch);
+        $last = count($chunks) - 1;
+
+        foreach ($chunks as $position => $chunk) {
             $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
-            $sql = $wpdb->prepare("DELETE FROM {$wpdb->termmeta} WHERE meta_id IN ($placeholders)", $chunk);
-            $res = $wpdb->query($sql);
+            $res = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->termmeta . ' WHERE meta_id IN (' . $placeholders . ')', $chunk));
+
             if (false !== $res) {
                 $deleted += (int) $res;
             }
-            if ($delay > 0) {
+
+            if ($delay > 0 && $position < $last) {
                 sleep($delay);
             }
         }
 
-        if ($multisite) {
-            restore_current_blog();
+        foreach ($term_ids as $term_id) {
+            wp_cache_delete((int) $term_id, 'term_meta');
         }
+
+        cbdc_termmeta_restore();
+    }
+
+    $skipped = $requested - $processed - (int) cbdc_termmeta_state('protected');
+    cbdc_termmeta_state('skipped', $skipped > 0 ? $skipped : 0);
+
+    if ($skipped > 0) {
+        cbdc_termmeta_log(sprintf('operation capped: %d of %d rows skipped', $skipped, $requested));
     }
 
     if ($deleted > 0) {
@@ -577,28 +1227,93 @@ function cbdc_delete_termmeta_by_ids($meta_ids_with_site)
     return $deleted;
 }
 
+function cbdc_termmeta_notice_map()
+{
+    return [
+        'protected_termmeta' => ['notice notice-error', __('That row is protected and cannot be deleted while its term still exists.', 'codingbunny-database-cleaner')],
+        'site_denied' => ['notice notice-error', __('You do not have permission to manage term meta for that site.', 'codingbunny-database-cleaner')],
+    ];
+}
+
+function cbdc_termmeta_admin_notices()
+{
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    $notice = isset($_GET['cbdc_termmeta_notice']) ? sanitize_key(wp_unslash($_GET['cbdc_termmeta_notice'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    $skipped = isset($_GET['cbdc_termmeta_skipped']) ? absint(wp_unslash($_GET['cbdc_termmeta_skipped'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    $protected = isset($_GET['cbdc_termmeta_protected']) ? absint(wp_unslash($_GET['cbdc_termmeta_protected'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+    $map = cbdc_termmeta_notice_map();
+
+    if ('' !== $notice && isset($map[$notice])) {
+        echo '<div class="notice ' . esc_attr($map[$notice][0]) . ' is-dismissible"><p>' . esc_html($map[$notice][1]) . '</p></div>';
+    }
+
+    $parts = [];
+
+    if ($skipped > 0) {
+        $parts[] = sprintf(
+            /* translators: %s: Number of rows that were not processed */
+            _n('%s row was skipped because of the per-operation limit.', '%s rows were skipped because of the per-operation limit.', $skipped, 'codingbunny-database-cleaner'),
+            number_format_i18n($skipped)
+        );
+    }
+
+    if ($protected > 0) {
+        $parts[] = sprintf(
+            /* translators: %s: Number of protected rows */
+            _n('%s row was skipped because it is protected.', '%s rows were skipped because they are protected.', $protected, 'codingbunny-database-cleaner'),
+            number_format_i18n($protected)
+        );
+    }
+
+    if (!empty($parts)) {
+        echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html(implode(' ', $parts)) . '</p></div>';
+    }
+}
+
+if (is_admin()) {
+    add_action('admin_notices', 'cbdc_termmeta_admin_notices');
+}
+
 trait CBDC_Admin_Termmeta
 {
+    protected function get_termmeta_action_url($action, array $extra = [])
+    {
+        return add_query_arg(array_merge(['action' => $action], $extra), admin_url('admin-post.php'));
+    }
+
     protected function resolve_termmeta_origins(array $row)
     {
         $origins = isset($row['origins_matched']) ? (array) $row['origins_matched'] : [];
+
         if (empty($origins) && isset($row['origin'])) {
             $origins = [(string) $row['origin']];
         }
+
         return array_values(array_unique(array_filter($origins)));
     }
 
     protected function is_any_termmeta_origin_installed(array $origins, array $row)
     {
+        if (isset($row['installed'])) {
+            return (bool) $row['installed'];
+        }
+
         if (!function_exists('cbdc_is_origin_installed')) {
             return false;
         }
+
         $key = isset($row['meta_key']) ? (string) $row['meta_key'] : '';
+
         foreach ($origins as $o) {
-            if (cbdc_is_origin_installed($o, ['needle' => $key, 'type' => 'termmeta'])) {
+            if (cbdc_is_origin_installed($o, ['needle' => $key, 'type' => 'termmeta', 'origins_matched' => $origins])) {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -612,134 +1327,292 @@ trait CBDC_Admin_Termmeta
         return !empty($row['orphaned']);
     }
 
+    protected function is_termmeta_row_protected(array $row)
+    {
+        if (isset($row['protected'])) {
+            return (bool) $row['protected'];
+        }
+
+        return cbdc_is_protected_termmeta_key(isset($row['meta_key']) ? $row['meta_key'] : '');
+    }
+
     protected function is_termmeta_row_deletable(array $origins, array $row)
     {
         if ($this->is_termmeta_row_orphaned($row)) {
             return true;
         }
+
+        $meta_key = isset($row['meta_key']) ? (string) $row['meta_key'] : '';
+
+        if ('' === $meta_key || $this->is_termmeta_row_protected($row)) {
+            return false;
+        }
+
+        if (function_exists('cbdc_is_force_deletable') && cbdc_is_force_deletable($meta_key, 'termmeta')) {
+            return true;
+        }
+
         if ($this->is_any_termmeta_origin_installed($origins, $row)) {
             return false;
         }
+
         foreach ($origins as $o) {
-            if (in_array($o, ['Core', 'WordPress'], true)) {
-                return false;
+            foreach (['core', 'wordpress', 'wordpress core'] as $reserved) {
+                if (0 === strcasecmp(trim((string) $o), $reserved)) {
+                    return false;
+                }
             }
         }
+
         return true;
+    }
+
+    protected function get_termmeta_site_count($site_id, $filter, $search = '')
+    {
+        $site_id = (int) $site_id;
+        $cache_suffix = 'sitecount_' . $site_id . '_' . sanitize_key((string) $filter) . '_' . md5((string) $search);
+        $cached = cbdc_termmeta_cache_get($cache_suffix);
+
+        if (false !== $cached) {
+            return (int) $cached;
+        }
+
+        switch ($filter) {
+            case 'orphaned':
+                $count = cbdc_termmeta_count_orphans($site_id, $search);
+                break;
+            case 'used':
+            case 'not-used':
+            case 'unknown':
+                $buckets = cbdc_termmeta_classify_keys($site_id, $search);
+                $count = cbdc_termmeta_count_by_keys($site_id, $buckets[$filter], $search);
+                break;
+            default:
+                $count = cbdc_termmeta_count_filtered($site_id, $search);
+                break;
+        }
+
+        cbdc_termmeta_cache_set($cache_suffix, $count);
+
+        return $count;
+    }
+
+    protected function resolve_termmeta_site_ids($site_id_filter = 'all')
+    {
+        $site_ids = cbdc_get_termmeta_site_ids();
+
+        if ('all' === (string) $site_id_filter) {
+            return $site_ids;
+        }
+
+        $sid = cbdc_termmeta_resolve_site_id($site_id_filter);
+
+        return $sid > 0 && in_array($sid, $site_ids, true) ? [$sid] : $site_ids;
     }
 
     protected function get_termmeta_tab_counts($site_id_filter = 'all', $search = '')
     {
-        $cache_suffix = 'tabcounts_' . md5($site_id_filter . '|' . $search);
+        $search = sanitize_text_field((string) $search);
+        $cache_suffix = 'tabcounts_' . md5((string) $site_id_filter . '|' . $search);
         $cached = cbdc_termmeta_cache_get($cache_suffix);
+
         if (false !== $cached && is_array($cached)) {
             return $cached;
         }
 
-        $site_ids = cbdc_get_termmeta_site_ids();
-        if ('all' !== (string) $site_id_filter) {
-            $sid = absint($site_id_filter);
-            $site_ids = $sid > 0 ? [$sid] : $site_ids;
-        }
-
         $counts = ['all' => 0, 'used' => 0, 'not-used' => 0, 'unknown' => 0, 'orphaned' => 0];
 
-        foreach ($site_ids as $site_id) {
-            $counts['all'] += cbdc_termmeta_count_filtered($site_id, $search);
-            $buckets = cbdc_termmeta_classify_keys($site_id, $search);
-            $counts['used'] += cbdc_termmeta_count_by_keys($site_id, $buckets['used'], $search);
-            $counts['not-used'] += cbdc_termmeta_count_by_keys($site_id, $buckets['not-used'], $search);
-            $counts['unknown'] += cbdc_termmeta_count_by_keys($site_id, $buckets['unknown'], $search);
-            $orphaned_ids = cbdc_termmeta_get_orphaned_meta_ids($site_id, $search);
-            $counts['orphaned'] += count($orphaned_ids);
+        foreach ($this->resolve_termmeta_site_ids($site_id_filter) as $site_id) {
+            foreach (array_keys($counts) as $key) {
+                $counts[$key] += $this->get_termmeta_site_count($site_id, $key, $search);
+            }
         }
 
         cbdc_termmeta_cache_set($cache_suffix, $counts);
+
         return $counts;
+    }
+
+    protected function get_enhanced_termmeta_count()
+    {
+        $total = 0;
+
+        foreach (cbdc_get_termmeta_site_ids() as $site_id) {
+            $total += cbdc_termmeta_count_enhanced($site_id);
+        }
+
+        return $total;
     }
 
     protected function get_unused_termmeta_count()
     {
-        $cached = cbdc_termmeta_cache_get('unused_count');
-        if (false !== $cached) {
-            return (int) $cached;
-        }
-        $count = 0;
-        foreach (cbdc_get_termmeta_site_ids() as $site_id) {
-            $buckets = cbdc_termmeta_classify_keys($site_id, '');
-            $count += cbdc_termmeta_count_by_keys($site_id, $buckets['not-used']);
-        }
-        cbdc_termmeta_cache_set('unused_count', $count);
-        return $count;
+        $counts = $this->get_termmeta_tab_counts('all', '');
+        return isset($counts['not-used']) ? (int) $counts['not-used'] : 0;
     }
 
     protected function get_orphaned_termmeta_count()
     {
-        $cached = cbdc_termmeta_cache_get('orphaned_count');
-        if (false !== $cached) {
-            return (int) $cached;
+        $counts = $this->get_termmeta_tab_counts('all', '');
+        return isset($counts['orphaned']) ? (int) $counts['orphaned'] : 0;
+    }
+
+    protected function get_termmeta_collect_limit()
+    {
+        $max = (int) apply_filters('cbdc_tm_max_ids_per_operation', CBDC_TM_MAX_IDS_PER_OPERATION);
+        return $max > 0 ? $max : PHP_INT_MAX;
+    }
+
+    protected function fetch_termmeta_raw_page($site_id, $filter, $search, $orderby, $order, $offset, $limit)
+    {
+        if ('orphaned' === $filter) {
+            return cbdc_termmeta_fetch_orphan_page($site_id, $limit, $offset, $orderby, $order, $search);
         }
-        $count = 0;
-        foreach (cbdc_get_termmeta_site_ids() as $site_id) {
-            $orphaned_ids = cbdc_termmeta_get_orphaned_meta_ids($site_id, '');
-            $count += count($orphaned_ids);
+
+        if (in_array($filter, ['used', 'not-used', 'unknown'], true)) {
+            $buckets = cbdc_termmeta_classify_keys($site_id, $search);
+            return cbdc_termmeta_fetch_page_by_keys($site_id, $limit, $offset, $orderby, $order, $buckets[$filter], $search);
         }
-        cbdc_termmeta_cache_set('orphaned_count', $count);
-        return $count;
+
+        return cbdc_termmeta_fetch_page($site_id, $limit, $offset, $orderby, $order, $search);
+    }
+
+    protected function get_termmeta_page_rows(array $site_ids, $filter, $search, $orderby, $order, $offset, $per_page)
+    {
+        $rows = [];
+        $remaining_offset = max(0, (int) $offset);
+        $needed = max(1, (int) $per_page);
+
+        foreach ($site_ids as $site_id) {
+            if ($needed <= 0) {
+                break;
+            }
+
+            $site_id = (int) $site_id;
+            $site_total = $this->get_termmeta_site_count($site_id, $filter, $search);
+
+            if ($site_total <= 0) {
+                continue;
+            }
+
+            if ($remaining_offset >= $site_total) {
+                $remaining_offset -= $site_total;
+                continue;
+            }
+
+            $take = min($needed, $site_total - $remaining_offset);
+            $raw = $this->fetch_termmeta_raw_page($site_id, $filter, $search, $orderby, $order, $remaining_offset, $take);
+
+            if (empty($raw)) {
+                $remaining_offset = 0;
+                continue;
+            }
+
+            $map = null;
+
+            if ('orphaned' === $filter) {
+                $map = [];
+                foreach ($raw as $r) {
+                    $map[(int) $r['meta_id']] = true;
+                }
+            }
+
+            foreach (cbdc_termmeta_enrich_rows($raw, $site_id, $map) as $row) {
+                $rows[] = $row;
+            }
+
+            $needed -= count($raw);
+            $remaining_offset = 0;
+        }
+
+        return $rows;
     }
 
     protected function collect_deletable_unused_termmeta()
     {
         $result = [];
+        $limit = $this->get_termmeta_collect_limit();
+
         foreach (cbdc_get_termmeta_site_ids() as $site_id) {
+            if (count($result) >= $limit) {
+                break;
+            }
+
             $buckets = cbdc_termmeta_classify_keys($site_id, '');
             $meta_keys = $buckets['not-used'];
+
             if (empty($meta_keys)) {
                 continue;
             }
-            $orphaned_ids = cbdc_termmeta_get_orphaned_meta_ids($site_id, '');
-            $orphaned_id_map = array_flip($orphaned_ids);
+
             $total = cbdc_termmeta_count_by_keys($site_id, $meta_keys);
             $offset = 0;
-            while ($offset < $total) {
-                $raw = cbdc_termmeta_fetch_page_by_keys($site_id, CBDC_TM_DB_CHUNK, $offset, 'meta_key', 'asc', $meta_keys);
+
+            while ($offset < $total && count($result) < $limit) {
+                $raw = cbdc_termmeta_fetch_page_by_keys($site_id, CBDC_TM_DB_CHUNK, $offset, 'meta_id', 'asc', $meta_keys);
+
                 if (empty($raw)) {
                     break;
                 }
-                foreach (cbdc_termmeta_enrich_rows($raw, $site_id, $orphaned_id_map) as $row) {
+
+                foreach (cbdc_termmeta_enrich_rows($raw, $site_id) as $row) {
+                    if (count($result) >= $limit) {
+                        break;
+                    }
+
                     if ($this->is_termmeta_row_deletable($this->resolve_termmeta_origins($row), $row)) {
                         $result[] = $row;
                     }
                 }
+
                 $offset += CBDC_TM_DB_CHUNK;
             }
         }
+
         return $result;
     }
 
     protected function collect_deletable_orphaned_termmeta()
     {
         $result = [];
+        $limit = $this->get_termmeta_collect_limit();
+
         foreach (cbdc_get_termmeta_site_ids() as $site_id) {
-            $orphaned_ids = cbdc_termmeta_get_orphaned_meta_ids($site_id, '');
-            if (empty($orphaned_ids)) {
+            if (count($result) >= $limit) {
+                break;
+            }
+
+            $total = cbdc_termmeta_count_orphans($site_id, '');
+
+            if ($total <= 0) {
                 continue;
             }
-            $orphaned_id_map = array_flip($orphaned_ids);
-            $total = count($orphaned_ids);
+
             $offset = 0;
-            while ($offset < $total) {
-                $chunk_ids = array_slice($orphaned_ids, $offset, CBDC_TM_DB_CHUNK);
-                $raw = cbdc_termmeta_fetch_page_by_ids($site_id, CBDC_TM_DB_CHUNK, 0, 'meta_key', 'asc', $chunk_ids);
+
+            while ($offset < $total && count($result) < $limit) {
+                $raw = cbdc_termmeta_fetch_orphan_page($site_id, CBDC_TM_DB_CHUNK, $offset, 'meta_id', 'asc', '');
+
                 if (empty($raw)) {
                     break;
                 }
-                foreach (cbdc_termmeta_enrich_rows($raw, $site_id, $orphaned_id_map) as $row) {
+
+                $map = [];
+                foreach ($raw as $r) {
+                    $map[(int) $r['meta_id']] = true;
+                }
+
+                foreach (cbdc_termmeta_enrich_rows($raw, $site_id, $map) as $row) {
+                    if (count($result) >= $limit) {
+                        break;
+                    }
+
                     $result[] = $row;
                 }
+
                 $offset += CBDC_TM_DB_CHUNK;
             }
         }
+
         return $result;
     }
 
@@ -749,27 +1622,35 @@ trait CBDC_Admin_Termmeta
             return [];
         }
 
-        $requested_ids = array_map(static function ($i) {
-            return (int) $i['meta_id'];
-        }, $items);
-        $requested_ids = array_values(array_filter($requested_ids));
+        $by_site = [];
 
-        if (empty($requested_ids)) {
-            return [];
+        foreach ($items as $item) {
+            $sid = cbdc_termmeta_resolve_site_id(isset($item['site_id']) ? $item['site_id'] : 0);
+            $mid = isset($item['meta_id']) ? (int) $item['meta_id'] : 0;
+
+            if ($sid > 0 && $mid > 0) {
+                $by_site[$sid][$mid] = true;
+            }
         }
 
+        $allowed_sites = cbdc_get_termmeta_site_ids();
         $allowed = [];
-        foreach (cbdc_get_termmeta_site_ids() as $site_id) {
-            $orphaned_ids = cbdc_termmeta_get_orphaned_meta_ids($site_id, '');
-            $orphaned_id_map = array_flip($orphaned_ids);
-            $raw = cbdc_termmeta_fetch_page_by_ids($site_id, count($requested_ids), 0, 'meta_key', 'asc', $requested_ids);
-            $enriched = cbdc_termmeta_enrich_rows($raw, $site_id, $orphaned_id_map);
-            foreach ($enriched as $row) {
-                if ($this->is_termmeta_row_deletable($this->resolve_termmeta_origins($row), $row)) {
-                    $allowed[] = [
-                        'meta_id' => $row['meta_id'],
-                        'site_id' => $row['site_id'],
-                    ];
+
+        foreach ($by_site as $site_id => $id_map) {
+            if (!in_array((int) $site_id, $allowed_sites, true)) {
+                continue;
+            }
+
+            foreach (array_chunk(array_keys($id_map), CBDC_TM_DB_CHUNK) as $chunk) {
+                $raw = cbdc_termmeta_fetch_page_by_ids($site_id, count($chunk), 0, 'meta_id', 'asc', $chunk);
+
+                foreach (cbdc_termmeta_enrich_rows($raw, $site_id) as $row) {
+                    if ($this->is_termmeta_row_deletable($this->resolve_termmeta_origins($row), $row)) {
+                        $allowed[] = [
+                            'meta_id' => (int) $row['meta_id'],
+                            'site_id' => (int) $row['site_id'],
+                        ];
+                    }
                 }
             }
         }
@@ -779,28 +1660,30 @@ trait CBDC_Admin_Termmeta
 
     protected function find_termmeta_row($meta_id, $site_id = null)
     {
-        global $wpdb;
-        $target_sites = is_null($site_id) ? cbdc_get_termmeta_site_ids() : [absint($site_id)];
+        $meta_id = (int) $meta_id;
+
+        if ($meta_id <= 0) {
+            return false;
+        }
+
+        if (null === $site_id) {
+            $target_sites = cbdc_get_termmeta_site_ids();
+        } else {
+            $resolved = cbdc_termmeta_resolve_site_id($site_id);
+            $target_sites = $resolved > 0 ? [$resolved] : [];
+        }
 
         foreach ($target_sites as $sid) {
-            cbdc_termmeta_switch($sid);
-            $row = $wpdb->get_row(
-                $wpdb->prepare(
-                    "SELECT meta_id, term_id, meta_key,
-						LENGTH(meta_value)         AS val_len,
-						SUBSTRING(meta_value,1,81) AS meta_preview
-					 FROM {$wpdb->termmeta} WHERE meta_id = %d",
-                    (int) $meta_id
-                ),
-                ARRAY_A
-            );
-            cbdc_termmeta_restore();
+            $raw = cbdc_termmeta_fetch_page_by_ids((int) $sid, 1, 0, 'meta_id', 'asc', [$meta_id]);
 
-            if (!empty($row)) {
-                $orphaned_ids = cbdc_termmeta_get_orphaned_meta_ids($sid, '');
-                $orphaned_id_map = array_flip($orphaned_ids);
-                $enriched = cbdc_termmeta_enrich_rows([$row], $sid, $orphaned_id_map);
-                return !empty($enriched) ? $enriched[0] : false;
+            if (empty($raw)) {
+                continue;
+            }
+
+            $enriched = cbdc_termmeta_enrich_rows($raw, (int) $sid);
+
+            if (!empty($enriched)) {
+                return $enriched[0];
             }
         }
 
@@ -813,17 +1696,119 @@ trait CBDC_Admin_Termmeta
             return [];
         }
 
+        $allowed = cbdc_get_termmeta_site_ids();
+
+        if (count($allowed) < 2) {
+            return [];
+        }
+
+        $limit = (int) apply_filters('cbdc_multisite_max_sites', CBDC_MULTISITE_MAX_SITES);
+
+        $sites = get_sites([
+            'number' => $limit > 0 ? $limit : 0,
+            'orderby' => 'id',
+            'order' => 'ASC',
+            'no_found_rows' => true,
+        ]);
+
         $options = [];
-        foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $site_id) {
-            $info = get_blog_details($site_id);
-            $options[$site_id] = $info
-                ? /* translators: 1: site ID, 2: site name */
-                sprintf(__('Site %1$d — %2$s', 'codingbunny-database-cleaner'), $site_id, $info->blogname)
-                : /* translators: %d: site ID */
-                sprintf(__('Site %d', 'codingbunny-database-cleaner'), $site_id);
+
+        foreach ((array) $sites as $site) {
+            $site_id = (int) $site->blog_id;
+
+            if (!in_array($site_id, $allowed, true)) {
+                continue;
+            }
+
+            $options[$site_id] = sprintf(
+                /* translators: 1: Site ID, 2: Site domain and path */
+                __('Site %1$d — %2$s', 'codingbunny-database-cleaner'),
+                $site_id,
+                untrailingslashit((string) $site->domain . (string) $site->path)
+            );
         }
 
         return $options;
+    }
+
+    protected function enqueue_termmeta_inline_script()
+    {
+        if (wp_script_is('cbdc-termmeta-screen', 'enqueued')) {
+            return;
+        }
+
+        wp_register_script('cbdc-termmeta-screen', false, [], CBDC_PLUGIN_VERSION, true);
+        wp_enqueue_script('cbdc-termmeta-screen');
+
+        $script = '(function () {
+    "use strict";
+
+    function onReady(fn) {
+        if (document.readyState !== "loading") {
+            fn();
+        } else {
+            document.addEventListener("DOMContentLoaded", fn);
+        }
+    }
+
+    onReady(function () {
+        var screen = document.querySelector(".cbdc-termmeta-screen");
+
+        if (!screen) {
+            return;
+        }
+
+        document.addEventListener("click", function (event) {
+            var target = event.target;
+
+            if (!target || !target.closest) {
+                return;
+            }
+
+            var trigger = target.closest("[data-cbdc-confirm]");
+
+            if (!trigger) {
+                return;
+            }
+
+            if (!window.confirm(trigger.getAttribute("data-cbdc-confirm"))) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        });
+
+        var siteFilter = document.getElementById("cbdc-site-filter-termmeta");
+
+        if (siteFilter) {
+            siteFilter.addEventListener("change", function () {
+                var base = siteFilter.getAttribute("data-cbdc-redirect-base");
+
+                if (!base) {
+                    return;
+                }
+
+                var separator = base.indexOf("?") !== -1 ? "&" : "?";
+                window.location.href = base + separator + "cbdc_site_id=" + encodeURIComponent(siteFilter.value);
+            });
+        }
+    });
+})();';
+
+        wp_add_inline_script('cbdc-termmeta-screen', $script);
+    }
+
+    protected function print_termmeta_hidden_forms()
+    {
+        $post_url = esc_url(admin_url('admin-post.php'));
+
+        echo '<form method="post" action="' . $post_url . '" id="cbdc-form-termmeta-bulk" style="display:none;">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        echo '<input type="hidden" name="action" value="cbdc_delete_termmeta_bulk" />';
+        wp_nonce_field('cbdc_delete_termmeta_bulk', 'cbdc_nonce_bulk');
+        echo '</form>';
+
+        echo '<form method="post" action="' . $post_url . '" id="cbdc-form-termmeta-single" style="display:none;">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        wp_nonce_field('cbdc_delete_termmeta_single', 'cbdc_nonce');
+        echo '</form>';
     }
 
     protected function render_termmeta_page($orderby = '', $order = '', $paged = 0, $filter = '')
@@ -835,46 +1820,27 @@ trait CBDC_Admin_Termmeta
         $sortable_cols = ['meta_key', 'term_id', 'size_bytes'];
         $allowed_filters = ['all', 'used', 'not-used', 'unknown', 'orphaned'];
 
-        $nonce_view_value = isset($_GET['cbdc_nonce_view']) ? sanitize_text_field(wp_unslash($_GET['cbdc_nonce_view'])) : '';
-
-        if ($nonce_view_value && !wp_verify_nonce($nonce_view_value, 'cbdc_termmeta_view')) {
-            wp_die(esc_html__('Security check failed.', 'codingbunny-database-cleaner'));
-        }
-
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
         $orderby = isset($_GET['orderby']) ? sanitize_text_field(wp_unslash($_GET['orderby'])) : ($orderby ?: 'meta_key');
         $order = isset($_GET['order']) ? sanitize_text_field(wp_unslash($_GET['order'])) : ($order ?: 'asc');
         $filter = isset($_GET['status']) ? sanitize_text_field(wp_unslash($_GET['status'])) : ($filter ?: 'all');
         $paged = isset($_GET['paged']) ? absint(wp_unslash($_GET['paged'])) : ((int) $paged ?: 1);
         $search = isset($_GET['cbdc_search']) ? sanitize_text_field(wp_unslash($_GET['cbdc_search'])) : '';
-        $raw_site_id_filter = isset($_GET['cbdc_site_id']) ? sanitize_text_field(wp_unslash($_GET['cbdc_site_id'])) : 'all';
+        $site_id_filter = isset($_GET['cbdc_site_id']) ? sanitize_text_field(wp_unslash($_GET['cbdc_site_id'])) : 'all';
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-        if ('all' !== $raw_site_id_filter && !$nonce_view_value) {
-            wp_safe_redirect(
-                add_query_arg(
-                    [
-                        'page' => 'codingbunny-database-cleaner',
-                        'tab' => 'termmeta',
-                        'cbdc_site_id' => $raw_site_id_filter,
-                        'cbdc_nonce_view' => wp_create_nonce('cbdc_termmeta_view'),
-                    ],
-                    admin_url('admin.php')
-                )
-            );
-            exit();
-        }
-
-        $site_id_filter = $raw_site_id_filter;
         $orderby = in_array($orderby, $sortable_cols, true) ? $orderby : 'meta_key';
         $order = 'desc' === strtolower($order) ? 'desc' : 'asc';
         $filter = in_array($filter, $allowed_filters, true) ? $filter : 'all';
         $paged = max(1, $paged);
-        $per_page = CBDC_TM_PER_PAGE_DEFAULT;
+        $per_page = max(1, (int) apply_filters('cbdc_tm_per_page', CBDC_TM_PER_PAGE_DEFAULT));
 
-        $site_ids = cbdc_get_termmeta_site_ids();
         if ('all' !== $site_id_filter) {
-            $sid = absint($site_id_filter);
-            $site_ids = $sid > 0 ? [$sid] : $site_ids;
+            $resolved_filter = cbdc_termmeta_resolve_site_id($site_id_filter);
+            $site_id_filter = $resolved_filter > 0 ? (string) $resolved_filter : 'all';
         }
+
+        $site_ids = $this->resolve_termmeta_site_ids($site_id_filter);
 
         $counts = $this->get_termmeta_tab_counts($site_id_filter, $search);
         $total_rows = isset($counts[$filter]) ? (int) $counts[$filter] : 0;
@@ -882,33 +1848,16 @@ trait CBDC_Admin_Termmeta
         $paged = min($paged, $pages);
         $offset = ($paged - 1) * $per_page;
 
-        $page_rows = [];
-        foreach ($site_ids as $site_id) {
-            if (count($page_rows) >= $per_page) {
-                break;
-            }
-            $needed = $per_page - count($page_rows);
-            $orphaned_ids = cbdc_termmeta_get_orphaned_meta_ids($site_id, $search);
-            $orphaned_id_map = array_flip($orphaned_ids);
-
-            if ('orphaned' === $filter) {
-                $chunk_ids = array_slice($orphaned_ids, $offset, $needed);
-                $raw = cbdc_termmeta_fetch_page_by_ids($site_id, $needed, 0, $orderby, $order, $chunk_ids, $search);
-            } elseif (in_array($filter, ['used', 'not-used', 'unknown'], true)) {
-                $buckets = cbdc_termmeta_classify_keys($site_id, $search);
-                $meta_keys = $buckets[$filter];
-                $raw = cbdc_termmeta_fetch_page_by_keys($site_id, $needed, $offset, $orderby, $order, $meta_keys, $search);
-            } else {
-                $raw = cbdc_termmeta_fetch_page($site_id, $needed, $offset, $orderby, $order, $search);
-            }
-
-            $page_rows = array_merge($page_rows, cbdc_termmeta_enrich_rows($raw, $site_id, $orphaned_id_map));
-        }
+        $page_rows = $this->get_termmeta_page_rows($site_ids, $filter, $search, $orderby, $order, $offset, $per_page);
 
         $count_unused = $this->get_unused_termmeta_count();
         $count_orphaned = $this->get_orphaned_termmeta_count();
-        $count_enhanced = $count_unused + $count_orphaned;
+        $count_enhanced = $this->get_enhanced_termmeta_count();
         $site_opts = $this->get_site_filter_options_termmeta();
+
+        $this->enqueue_termmeta_inline_script();
+
+        echo '<div class="cbdc-termmeta-screen">';
 
         echo '<details class="cbdc-info">';
         echo '<summary class="cbdc-info__summary">';
@@ -931,8 +1880,8 @@ trait CBDC_Admin_Termmeta
             '</p>';
         echo '</div>';
         echo '</details>';
-		
-		$this->render_tab_summary_notice('termmeta');
+
+        $this->render_tab_summary_notice('termmeta');
 
         $filter_options = [
             'all' => __('All term meta', 'codingbunny-database-cleaner'),
@@ -948,17 +1897,30 @@ trait CBDC_Admin_Termmeta
                 'orderby' => $orderby,
                 'order' => $order,
                 'paged' => 1,
-                'cbdc_search' => $search !== '' ? $search : null,
-                'cbdc_nonce_view' => wp_create_nonce('cbdc_termmeta_view'),
+                'cbdc_search' => '' !== $search ? $search : null,
                 'cbdc_site_id' => is_multisite() && 'all' !== $site_id_filter ? $site_id_filter : null,
             ]),
             admin_url('admin.php')
         );
 
+        $site_redirect_base = add_query_arg(
+            array_filter([
+                'page' => 'codingbunny-database-cleaner',
+                'tab' => 'termmeta',
+                'orderby' => $orderby,
+                'order' => $order,
+                'paged' => 1,
+                'status' => $filter,
+                'cbdc_search' => '' !== $search ? $search : null,
+            ]),
+            admin_url('admin.php')
+        );
+
         echo '<div class="cbdc-filters-search" style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;">';
+
         echo '<label class="cbdc-toolbar-label" style="display:flex;flex-direction:column;gap:4px;">';
         echo '<span>' . esc_html__('Filter Term Meta', 'codingbunny-database-cleaner') . '</span>';
-        echo '<select id="cbdc-as-status-filter" data-redirect-base="' . esc_attr(esc_url($redirect_base)) . '">';
+        echo '<select id="cbdc-as-status-filter" data-redirect-base="' . esc_attr($redirect_base) . '">';
         foreach ($filter_options as $val => $label) {
             $count = isset($counts[$val]) ? (int) $counts[$val] : 0;
             echo '<option value="' . esc_attr($val) . '"' . selected($filter, $val, false) . '>' . esc_html($label) . ' (' . esc_html(number_format_i18n($count)) . ')</option>';
@@ -968,32 +1930,16 @@ trait CBDC_Admin_Termmeta
 
         echo '<label class="cbdc-toolbar-label" style="display:flex;flex-direction:column;gap:4px;">';
         echo '<span>' . esc_html__('Search Term Meta', 'codingbunny-database-cleaner') . '</span>';
-        echo '<input type="search" id="cbdc-search-input" class="cbdc-search-input"' .
-            ' value="' .
-            esc_attr($search) .
-            '"' .
-            ' placeholder="' .
-            esc_attr__('Search by meta key…', 'codingbunny-database-cleaner') .
-            '"' .
-            ' autocomplete="off" />';
+        echo '<input type="search" id="cbdc-search-input" class="cbdc-search-input" value="' . esc_attr($search) . '" placeholder="' . esc_attr__('Search by meta key…', 'codingbunny-database-cleaner') . '" autocomplete="off" />';
         echo '</label>';
 
-        if (is_multisite() && !empty($site_opts)) {
-            $base_url = add_query_arg(
-                [
-                    'status' => $filter,
-                    'orderby' => $orderby,
-                    'order' => $order,
-                    'cbdc_nonce_view' => wp_create_nonce('cbdc_termmeta_view'),
-                ],
-                remove_query_arg('cbdc_site_id')
-            );
+        if (!empty($site_opts)) {
             echo '<label class="cbdc-toolbar-label" style="display:flex;flex-direction:column;gap:4px;">';
             echo '<span>' . esc_html__('Filter by site:', 'codingbunny-database-cleaner') . '</span>';
-            echo '<select id="cbdc-site-filter-termmeta" onchange="window.location=\'' . esc_js(esc_url_raw($base_url)) . '&cbdc_site_id=\'+this.value;">';
+            echo '<select id="cbdc-site-filter-termmeta" data-cbdc-redirect-base="' . esc_attr($site_redirect_base) . '">';
             echo '<option value="all"' . selected($site_id_filter, 'all', false) . '>' . esc_html__('All sites', 'codingbunny-database-cleaner') . '</option>';
             foreach ($site_opts as $sid => $label) {
-                echo '<option value="' . esc_attr($sid) . '"' . selected((string) $site_id_filter, (string) $sid, false) . '>' . esc_html($label) . '</option>';
+                echo '<option value="' . esc_attr((string) $sid) . '"' . selected((string) $site_id_filter, (string) $sid, false) . '>' . esc_html($label) . '</option>';
             }
             echo '</select>';
             echo '</label>';
@@ -1005,38 +1951,30 @@ trait CBDC_Admin_Termmeta
         echo '</label>';
         echo '</div>';
 
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" id="cbdc-form-termmeta-bulk" style="margin:0;">';
-        echo '<input type="hidden" name="action" value="cbdc_delete_termmeta_bulk" />';
-        wp_nonce_field('cbdc_delete_termmeta_bulk', 'cbdc_nonce_bulk');
+        $this->print_termmeta_hidden_forms();
 
         echo '<div class="cbdc-top-actions-pagination-wrapper" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:1em;">';
         echo '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">';
 
-        echo '<button type="submit" id="cbdc-bulk-delete-selected-termmeta" name="cbdc-bulk-action" value="delete_selected"' .
-            ' class="button button-small button-link-delete"' .
-            ' title="' .
-            esc_attr__('Delete selected term meta', 'codingbunny-database-cleaner') .
-            '"' .
-            ' disabled' .
-            ' onclick="return confirm(\'' .
-            esc_js(__('Are you sure you want to delete the selected term meta?', 'codingbunny-database-cleaner')) .
-            '\');">';
-        echo '<span class="dashicons dashicons-trash"></span> ' . esc_html__('Delete selected term meta', 'codingbunny-database-cleaner');
-        echo ' <span id="cbdc-bulk-selected-termmeta-count" style="margin-left:1px;display:none;" class="cbdc-bulk-selected-count"></span>';
-        echo '</button>';
+        printf(
+            '<button type="submit" id="cbdc-bulk-delete-selected-termmeta" form="cbdc-form-termmeta-bulk" name="cbdc-bulk-action" value="delete_selected" class="button button-small button-link-delete" title="%1$s" disabled data-cbdc-confirm="%2$s"><span class="dashicons dashicons-trash" aria-hidden="true"></span> %3$s <span id="cbdc-bulk-selected-termmeta-count" class="cbdc-bulk-selected-count" style="margin-left:2px;display:none;"></span></button>',
+            esc_attr__('Delete selected term meta', 'codingbunny-database-cleaner'),
+            esc_attr__('Are you sure you want to delete the selected term meta?', 'codingbunny-database-cleaner'),
+            esc_html__('Delete selected term meta', 'codingbunny-database-cleaner')
+        );
 
-        if ($count_enhanced > 0) {
-            echo '<button type="submit" name="cbdc-bulk-action" value="delete_enhanced" class="button button-small button-link-delete"' .
-                ' onclick="return confirm(\'' .
-                esc_js(__('Delete all term meta? This will delete all unused and orphaned term meta. This action cannot be undone.', 'codingbunny-database-cleaner')) .
-                '\');">';
-        } else {
-            echo '<button type="submit" name="cbdc-bulk-action" value="delete_enhanced" class="button button-small button-link-delete" disabled>';
-        }
-        echo '<span class="dashicons dashicons-trash"></span> ';
-        /* translators: %d: total number of unused and orphaned term meta entries */
-        echo esc_html(sprintf(__('Delete unused & orphaned term meta (%d)', 'codingbunny-database-cleaner'), $count_enhanced));
-        echo '</button>';
+        printf(
+            '<button type="submit" form="cbdc-form-termmeta-bulk" name="cbdc-bulk-action" value="delete_enhanced" class="button button-small button-link-delete"%1$s%2$s><span class="dashicons dashicons-trash" aria-hidden="true"></span> %3$s</button>',
+            $count_enhanced > 0 ? '' : ' disabled',
+            $count_enhanced > 0 ? ' data-cbdc-confirm="' . esc_attr__('Delete all term meta? This will delete all unused and orphaned term meta. This action cannot be undone.', 'codingbunny-database-cleaner') . '"' : '',
+            esc_html(
+                sprintf(
+                    /* translators: %d: total number of unused and orphaned term meta entries */
+                    __('Delete unused & orphaned term meta (%d)', 'codingbunny-database-cleaner'),
+                    $count_enhanced
+                )
+            )
+        );
 
         echo '</div>';
         echo '<div class="cbdc-top-pagination-right" style="margin-left:auto;">';
@@ -1044,7 +1982,8 @@ trait CBDC_Admin_Termmeta
         echo '</div>';
         echo '</div>';
 
-        $colspan = is_multisite() ? 7 : 6;
+        $colspan = is_multisite() ? 8 : 7;
+
         echo '<table class="widefat cbdc-table" cellspacing="0"><thead><tr>';
         $this->print_bulk_checkbox_column_header('cbdc-bulk-check-all-termmeta');
         $this->print_sortable_header('meta_key', __('Meta key', 'codingbunny-database-cleaner'), $orderby, $order, 'termmeta', $filter);
@@ -1067,9 +2006,11 @@ trait CBDC_Admin_Termmeta
         }
 
         echo '</tbody></table>';
-        echo '</form>';
+
         echo '<div class="cbdc-bottom-pagination" style="margin-top:0.5em;text-align:right;">';
         $this->print_pagination($paged, $pages, 'termmeta', $orderby, $order, $filter);
+        echo '</div>';
+
         echo '</div>';
     }
 
@@ -1079,108 +2020,147 @@ trait CBDC_Admin_Termmeta
         $meta_key = isset($row['meta_key']) ? (string) $row['meta_key'] : '';
         $size_bytes = isset($row['size_bytes']) ? (int) $row['size_bytes'] : 0;
         $term_id = isset($row['term_id']) ? (int) $row['term_id'] : 0;
-        $site_id = isset($row['site_id']) ? $row['site_id'] : get_current_blog_id();
+        $site_id = isset($row['site_id']) ? (int) $row['site_id'] : (int) get_current_blog_id();
         $is_orphaned = $this->is_termmeta_row_orphaned($row);
         $origins = $this->resolve_termmeta_origins($row);
         $is_deletable = $this->is_termmeta_row_deletable($origins, $row);
 
-        $allowed_kses = [
-            'span' => ['class' => []],
-            'br' => [],
-        ];
+        $allowed_kses = ['span' => ['class' => []], 'br' => []];
 
         echo '<tr>';
 
         if ($is_deletable) {
-            echo '<td style="text-align:center;"><input type="checkbox" class="cbdc-bulk-check-item-termmeta" name="items[]"' .
-                ' value="' .
-                esc_attr(wp_json_encode(['meta_id' => $meta_id, 'site_id' => $site_id])) .
-                '"' .
-                ' form="cbdc-form-termmeta-bulk" /></td>';
+            echo '<td style="text-align:center;"><input type="checkbox" class="cbdc-bulk-check-item-termmeta" name="items[]" value="' . esc_attr($site_id . '|' . $meta_id) . '" form="cbdc-form-termmeta-bulk" /></td>';
         } else {
             echo '<td style="text-align:center;"></td>';
         }
 
-        echo '<td class="cbdc-mono">' .
-            '<a href="#"' .
-            ' class="cbdc-preview-trigger"' .
-            ' data-entity="termmeta"' .
-            ' data-key="' .
+        echo '<td class="cbdc-mono"><a href="#" class="cbdc-preview-trigger" data-entity="termmeta" data-key="' .
             esc_attr($meta_key) .
-            '"' .
-            ' data-id="' .
+            '" data-id="' .
             esc_attr((string) $term_id) .
-            '"' .
-            ' data-site-id="' .
+            '" data-site-id="' .
             esc_attr((string) $site_id) .
             '">' .
             esc_html($meta_key) .
             '</a></td>';
 
         echo '<td>' . esc_html(cbdc_format_size($size_bytes)) . '</td>';
-        echo '<td>' . esc_html($term_id) . '</td>';
+        echo '<td>' . esc_html(number_format_i18n($term_id)) . '</td>';
 
         $origin_html_arr = [];
+
         if (empty($origins)) {
             $oclass = method_exists($this, 'get_origin_class') ? $this->get_origin_class('Unknown', false) : '';
             $origin_html_arr[] = '<span class="' . esc_attr($oclass) . '">' . esc_html__('Unknown', 'codingbunny-database-cleaner') . '</span>';
         } else {
+            $any_installed = $this->is_any_termmeta_origin_installed($origins, $row);
+
             foreach ($origins as $o) {
                 $o_label = (string) $o;
-                $o_installed = function_exists('cbdc_is_origin_installed') ? cbdc_is_origin_installed($o, ['needle' => $meta_key, 'type' => 'termmeta']) : false;
+                $o_installed = $any_installed && function_exists('cbdc_is_origin_installed') ? cbdc_is_origin_installed($o, ['needle' => $meta_key, 'type' => 'termmeta', 'origins_matched' => $origins]) : false;
                 $oclass = method_exists($this, 'get_origin_class') ? $this->get_origin_class($o_label, $o_installed) : '';
-                $badge_class = $o_installed ? 'cbdc-origin-badge-installed' : 'cbdc-origin-badge-not-installed';
-                $origin_html_arr[] = '<span class="' . esc_attr($oclass) . '">' . '<span class="' . esc_attr($badge_class) . '"></span> ' . esc_html($o_label) . '</span>';
+                $badge = $o_installed ? '<span class="cbdc-origin-badge-installed"></span>' : '<span class="cbdc-origin-badge-not-installed"></span>';
+                $origin_html_arr[] = '<span class="' . esc_attr($oclass) . '">' . $badge . ' ' . esc_html($o_label) . '</span>';
             }
         }
+
         echo '<td>' . wp_kses(implode('<br/>', $origin_html_arr), $allowed_kses) . '</td>';
 
+        echo '<td>';
         if ($is_orphaned) {
-            echo '<td><span class="cbdc-status-badge cbdc-status-orphaned">' . esc_html__('Orphaned', 'codingbunny-database-cleaner') . '</span></td>';
+            echo '<span class="cbdc-status-badge cbdc-status-orphaned">' . esc_html__('Orphaned', 'codingbunny-database-cleaner') . '</span>';
+        } elseif ($this->is_termmeta_row_protected($row)) {
+            echo '<span class="cbdc-status-badge cbdc-status-used">' . esc_html__('Protected field', 'codingbunny-database-cleaner') . '</span>';
+        } elseif (!empty($row['installed'])) {
+            echo '<span class="cbdc-status-badge cbdc-status-used">' . esc_html__('In use', 'codingbunny-database-cleaner') . '</span>';
+        } elseif ($this->is_termmeta_origin_unknown($origins)) {
+            echo '<span class="cbdc-status-badge cbdc-status-unknown">' . esc_html__('Unknown', 'codingbunny-database-cleaner') . '</span>';
         } else {
-            $installed = !empty($row['installed']);
-            if ($installed) {
-                echo '<td><span class="cbdc-status-badge cbdc-status-used">' . esc_html__('In use', 'codingbunny-database-cleaner') . '</span></td>';
-            } else {
-                $origins_arr = $this->resolve_termmeta_origins($row);
-                $is_unknown = $this->is_termmeta_origin_unknown($origins_arr);
-                if ($is_unknown) {
-                    echo '<td><span class="cbdc-status-badge cbdc-status-unknown">' . esc_html__('Unknown', 'codingbunny-database-cleaner') . '</span></td>';
-                } else {
-                    echo '<td><span class="cbdc-status-badge cbdc-status-unused">' . esc_html__('Unused', 'codingbunny-database-cleaner') . '</span></td>';
-                }
-            }
+            echo '<span class="cbdc-status-badge cbdc-status-unused">' . esc_html__('Unused', 'codingbunny-database-cleaner') . '</span>';
         }
+        echo '</td>';
 
         if (is_multisite()) {
-            echo '<td>' . esc_html((string) $site_id) . '</td>';
+            echo '<td>' . esc_html(number_format_i18n($site_id)) . '</td>';
         }
 
         echo '<td><div class="cbdc-actions-group">';
+
         if ($is_deletable) {
-            $del_url = add_query_arg(
-                [
-                    'action' => 'cbdc_delete_termmeta_single',
-                    'meta_id' => $meta_id,
-                    'site_id' => $site_id,
-                    'cbdc_nonce' => wp_create_nonce('cbdc_delete_termmeta_single_' . $meta_id . '_' . $site_id),
-                ],
-                admin_url('admin-post.php')
+            printf(
+                '<button type="submit" form="cbdc-form-termmeta-single" formaction="%1$s" class="button button-small button-link-delete" data-cbdc-confirm="%2$s"><span class="dashicons dashicons-trash" aria-hidden="true"></span> %3$s</button>',
+                esc_url($this->get_termmeta_action_url('cbdc_delete_termmeta_single', ['meta_id' => $meta_id, 'site_id' => $site_id])),
+                esc_attr__('Delete this meta row?', 'codingbunny-database-cleaner'),
+                esc_html__('Delete', 'codingbunny-database-cleaner')
             );
-            echo '<a href="' .
-                esc_url($del_url) .
-                '" class="button button-small button-link-delete"' .
-                ' onclick="return confirm(\'' .
-                esc_js(__('Delete this meta row?', 'codingbunny-database-cleaner')) .
-                '\');">' .
-                '<span class="dashicons dashicons-trash"></span> ' .
-                esc_html__('Delete', 'codingbunny-database-cleaner') .
-                '</a>';
         } else {
-            echo '<button type="button" class="button button-small button-link-delete" disabled>' . '<span class="dashicons dashicons-trash"></span> ' . esc_html__('Delete', 'codingbunny-database-cleaner') . '</button>';
+            echo '<button type="button" class="button button-small button-link-delete" disabled><span class="dashicons dashicons-trash" aria-hidden="true"></span> ' . esc_html__('Delete', 'codingbunny-database-cleaner') . '</button>';
         }
+
         echo '</div></td>';
         echo '</tr>';
+    }
+
+    protected function redirect_termmeta_result($notice, $termmeta_notice = '')
+    {
+        $args = ['page' => 'codingbunny-database-cleaner', 'tab' => 'termmeta'];
+
+        if ('' !== $notice) {
+            $args['cbdc_notice'] = $notice;
+        }
+
+        if ('' !== $termmeta_notice) {
+            $args['cbdc_termmeta_notice'] = $termmeta_notice;
+        }
+
+        $skipped = (int) cbdc_termmeta_state('skipped');
+        $protected = (int) cbdc_termmeta_state('protected');
+
+        if ($skipped > 0) {
+            $args['cbdc_termmeta_skipped'] = $skipped;
+        }
+
+        if ($protected > 0) {
+            $args['cbdc_termmeta_protected'] = $protected;
+        }
+
+        wp_safe_redirect(add_query_arg($args, admin_url('admin.php')));
+        exit();
+    }
+
+    protected function redirect_termmeta_invalid()
+    {
+        wp_safe_redirect($this->get_admin_redirect_url('termmeta', 'invalid_request'));
+        exit();
+    }
+
+    protected function parse_posted_termmeta_items()
+    {
+        $items_raw = isset($_POST['items']) ? array_map('sanitize_text_field', array_map('wp_unslash', (array) $_POST['items'])) : []; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $items = [];
+
+        foreach ($items_raw as $value) {
+            $value = (string) $value;
+            $separator = strpos($value, '|');
+
+            if (false === $separator) {
+                continue;
+            }
+
+            $meta_id = absint(substr($value, $separator + 1));
+
+            if ($meta_id <= 0) {
+                continue;
+            }
+
+            $items[] = [
+                'meta_id' => $meta_id,
+                'site_id' => absint(substr($value, 0, $separator)),
+            ];
+        }
+
+        return $items;
     }
 
     public function handle_delete_termmeta_bulk()
@@ -1195,60 +2175,36 @@ trait CBDC_Admin_Termmeta
         $bulk_action = isset($_POST['cbdc-bulk-action']) ? sanitize_text_field(wp_unslash($_POST['cbdc-bulk-action'])) : '';
 
         if (!in_array($bulk_action, $allowed, true)) {
-            wp_safe_redirect($this->get_admin_redirect_url('termmeta', 'invalid_request'));
-            exit();
+            $this->redirect_termmeta_invalid();
         }
 
-        $to_delete = [];
-
         if ('delete_enhanced' === $bulk_action) {
-            $unused_rows = $this->collect_deletable_unused_termmeta();
-            $orphaned_rows = $this->collect_deletable_orphaned_termmeta();
-            $combined = array_merge($unused_rows, $orphaned_rows);
+            $combined = array_merge($this->collect_deletable_unused_termmeta(), $this->collect_deletable_orphaned_termmeta());
             $seen = [];
+            $to_delete = [];
+
             foreach ($combined as $row) {
-                $k = (int) $row['meta_id'];
-                if (!isset($seen[$k])) {
-                    $seen[$k] = true;
-                    $to_delete[] = [
-                        'meta_id' => $k,
-                        'site_id' => absint($row['site_id']),
-                    ];
+                $meta_id = (int) $row['meta_id'];
+                $site_id = (int) $row['site_id'];
+                $key = $site_id . '_' . $meta_id;
+
+                if ($meta_id > 0 && !isset($seen[$key])) {
+                    $seen[$key] = true;
+                    $to_delete[] = ['meta_id' => $meta_id, 'site_id' => $site_id];
                 }
             }
         } else {
-            $items_raw = isset($_POST['items']) ? array_map('wp_unslash', (array) $_POST['items']) : [];
-            foreach ($items_raw as $json) {
-                $decoded = json_decode(sanitize_text_field((string) $json), true);
-                if (is_array($decoded) && isset($decoded['meta_id'], $decoded['site_id']) && (int) $decoded['meta_id'] > 0) {
-                    $to_delete[] = [
-                        'meta_id' => (int) $decoded['meta_id'],
-                        'site_id' => absint($decoded['site_id']),
-                    ];
-                }
-            }
-        }
-
-        $to_delete = array_values(
-            array_filter($to_delete, static function ($item) {
-                return (int) $item['meta_id'] > 0;
-            })
-        );
-
-        if ('delete_selected' === $bulk_action) {
-            $to_delete = $this->filter_deletable_termmeta_ids($to_delete);
+            $to_delete = $this->filter_deletable_termmeta_ids($this->parse_posted_termmeta_items());
         }
 
         if (empty($to_delete)) {
-            wp_safe_redirect($this->get_admin_redirect_url('termmeta', 'invalid_request'));
-            exit();
+            $this->redirect_termmeta_invalid();
         }
 
         cbdc_delete_termmeta_by_ids($to_delete);
         $this->flush_all_caches();
 
-        wp_safe_redirect($this->get_admin_redirect_url('termmeta', 'termmeta_deleted'));
-        exit();
+        $this->redirect_termmeta_result('termmeta_deleted');
     }
 
     public function handle_delete_termmeta_single()
@@ -1257,26 +2213,34 @@ trait CBDC_Admin_Termmeta
             wp_die(esc_html__('Access denied.', 'codingbunny-database-cleaner'));
         }
 
-        $meta_id = isset($_GET['meta_id']) ? absint(wp_unslash($_GET['meta_id'])) : 0;
-        $site_id = isset($_GET['site_id']) ? absint(wp_unslash($_GET['site_id'])) : get_current_blog_id();
+        check_admin_referer('cbdc_delete_termmeta_single', 'cbdc_nonce');
+
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        $meta_id = isset($_REQUEST['meta_id']) ? absint(wp_unslash($_REQUEST['meta_id'])) : 0;
+        $site_id = isset($_REQUEST['site_id']) ? absint(wp_unslash($_REQUEST['site_id'])) : 0;
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
         if ($meta_id <= 0) {
-            wp_safe_redirect($this->get_admin_redirect_url('termmeta', 'invalid_request'));
-            exit();
+            $this->redirect_termmeta_invalid();
         }
 
-        check_admin_referer('cbdc_delete_termmeta_single_' . $meta_id . '_' . $site_id, 'cbdc_nonce');
-
-        $row = $this->find_termmeta_row($meta_id, $site_id);
-        if (!$row || !$this->is_termmeta_row_deletable($this->resolve_termmeta_origins($row), $row)) {
-            wp_safe_redirect($this->get_admin_redirect_url('termmeta', 'invalid_request'));
-            exit();
+        if ($site_id > 0 && cbdc_termmeta_resolve_site_id($site_id) <= 0) {
+            $this->redirect_termmeta_result('', 'site_denied');
         }
 
-        cbdc_delete_termmeta_by_ids([['meta_id' => $meta_id, 'site_id' => $site_id]]);
+        $row = $this->find_termmeta_row($meta_id, $site_id > 0 ? $site_id : null);
+
+        if (!$row) {
+            $this->redirect_termmeta_invalid();
+        }
+
+        if (!$this->is_termmeta_row_deletable($this->resolve_termmeta_origins($row), $row)) {
+            $this->redirect_termmeta_result('', 'protected_termmeta');
+        }
+
+        cbdc_delete_termmeta_by_ids([['meta_id' => $meta_id, 'site_id' => (int) $row['site_id']]]);
         $this->flush_all_caches();
 
-        wp_safe_redirect($this->get_admin_redirect_url('termmeta', 'termmeta_deleted'));
-        exit();
+        $this->redirect_termmeta_result('termmeta_deleted');
     }
 }

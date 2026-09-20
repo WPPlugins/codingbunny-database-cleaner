@@ -1,275 +1,574 @@
 (function () {
     "use strict";
 
-    const modal = document.getElementById("cbdc-table-rows-modal");
-    const backdrop = modal && modal.querySelector(".cbdc-trm-backdrop");
-    const btnClose = document.getElementById("cbdc-trm-close");
-    const elTitle = document.getElementById("cbdc-trm-title");
-    const elCount = document.getElementById("cbdc-trm-count");
-    const elLoading = document.getElementById("cbdc-trm-loading");
-    const elError = document.getElementById("cbdc-trm-error");
-    const elWrap = document.getElementById("cbdc-trm-table-wrap");
-    const elEmpty = document.getElementById("cbdc-trm-empty");
-    const elThead = document.getElementById("cbdc-trm-thead");
-    const elTbody = document.getElementById("cbdc-trm-tbody");
-    const elPagination = document.getElementById("cbdc-trm-pagination");
+    var IDS = {
+        modal: "cbdc-table-rows-modal",
+        close: "cbdc-trm-close",
+        title: "cbdc-trm-title",
+        count: "cbdc-trm-count",
+        loading: "cbdc-trm-loading",
+        error: "cbdc-trm-error",
+        wrap: "cbdc-trm-table-wrap",
+        empty: "cbdc-trm-empty",
+        thead: "cbdc-trm-thead",
+        tbody: "cbdc-trm-tbody",
+        pagination: "cbdc-trm-pagination"
+    };
 
-    if (!modal) return;
+    var FOCUSABLE = 'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
+    var WINDOW_SIZE = 2;
 
-    let currentTable = "";
-    let currentPage = 1;
-    let totalPages = 1;
-    let totalRows = 0;
+    var DEFAULT_STRINGS = {
+        trmRows: "rows",
+        trmNoRows: "0 rows",
+        trmUnknownError: "Unknown error.",
+        trmRequestFailed: "Request failed.",
+        trmMissingConfig: "The row viewer is not configured.",
+        trmNull: "NULL",
+        trmGoToPage: "Go to page:",
+        trmGo: "Go",
+        trmPreviousPage: "Previous page",
+        trmNextPage: "Next page"
+    };
 
-    function show(el) {
-        el.style.display = "";
+    var el = null;
+    var isOpen = false;
+    var lastFocus = null;
+    var controller = null;
+    var sequence = 0;
+    var currentTable = "";
+    var totalPages = 1;
+
+    function bag(name) {
+        var value = window[name];
+
+        return value && "object" === typeof value ? value : {};
     }
-    function hide(el) {
-        el.style.display = "none";
+
+    function t(key) {
+        var sources = [bag("cbdcTableRows").i18n || {}, bag("cbdcData"), bag("cbdcStrings")];
+        var i;
+
+        for (i = 0; i < sources.length; i++) {
+            if (sources[i] && "string" === typeof sources[i][key] && "" !== sources[i][key]) {
+                return sources[i][key];
+            }
+        }
+
+        return Object.prototype.hasOwnProperty.call(DEFAULT_STRINGS, key) ? DEFAULT_STRINGS[key] : key;
+    }
+
+    function formatNumber(value) {
+        try {
+            return Number(value).toLocaleString();
+        } catch (error) {
+            return String(value);
+        }
+    }
+
+    function elements() {
+        if (el && el.modal && document.body.contains(el.modal)) {
+            return el;
+        }
+
+        var found = {};
+        var key;
+
+        for (key in IDS) {
+            if (Object.prototype.hasOwnProperty.call(IDS, key)) {
+                found[key] = document.getElementById(IDS[key]);
+            }
+        }
+
+        if (!found.modal) {
+            el = null;
+
+            return null;
+        }
+
+        found.backdrop = found.modal.querySelector(".cbdc-trm-backdrop");
+        el = found;
+
+        return el;
+    }
+
+    function show(node) {
+        if (node) {
+            node.style.display = "";
+        }
+    }
+
+    function hide(node) {
+        if (node) {
+            node.style.display = "none";
+        }
     }
 
     function setState(state) {
-        hide(elLoading);
-        hide(elError);
-        hide(elWrap);
-        hide(elEmpty);
+        var nodes = elements();
 
-        if (state === "loading") show(elLoading);
-        else if (state === "error") show(elError);
-        else if (state === "rows") show(elWrap);
-        else if (state === "empty") show(elEmpty);
+        if (!nodes) {
+            return;
+        }
+
+        hide(nodes.loading);
+        hide(nodes.error);
+        hide(nodes.wrap);
+        hide(nodes.empty);
+
+        if ("loading" === state) {
+            show(nodes.loading);
+        } else if ("error" === state) {
+            show(nodes.error);
+        } else if ("rows" === state) {
+            show(nodes.wrap);
+        } else if ("empty" === state) {
+            show(nodes.empty);
+        }
+    }
+
+    function showError(message) {
+        var nodes = elements();
+
+        setState("error");
+
+        if (nodes && nodes.error) {
+            nodes.error.textContent = message;
+        }
+    }
+
+    function abortPending() {
+        if (controller) {
+            controller.abort();
+            controller = null;
+        }
     }
 
     function fetchPage(tableName, page) {
+        var nodes = elements();
+
+        if (!nodes) {
+            return;
+        }
+
+        var config = bag("cbdcTableRows");
+        var url = config.ajaxUrl || window.ajaxurl || "";
+        var nonce = config.nonce || "";
+
         setState("loading");
-        hide(elPagination);
-        elCount.textContent = "";
+        hide(nodes.pagination);
+        nodes.count.textContent = "";
 
-        const body = new URLSearchParams({
-            action: "cbdc_fetch_table_rows",
-            nonce: window.cbdcTableRows.nonce,
-            table_name: tableName,
-            paged: page,
-        });
+        if ("" === url || "" === nonce || "undefined" === typeof window.fetch) {
+            showError(t("trmMissingConfig"));
 
-        fetch(window.cbdcTableRows.ajaxUrl, {
+            return;
+        }
+
+        abortPending();
+
+        var ticket = ++sequence;
+        var body = new URLSearchParams();
+
+        body.append("action", "cbdc_fetch_table_rows");
+        body.append("nonce", nonce);
+        body.append("table_name", tableName);
+        body.append("paged", String(page));
+
+        var options = {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: body.toString(),
-        })
-            .then((r) => r.json())
-            .then(handleResponse)
-            .catch((err) => {
-                setState("error");
-                elError.textContent = "Request failed: " + err.message;
+            body: body.toString()
+        };
+
+        if ("undefined" !== typeof window.AbortController) {
+            controller = new window.AbortController();
+            options.signal = controller.signal;
+        }
+
+        window
+            .fetch(url, options)
+            .then(function (response) {
+                return response.json().catch(function () {
+                    return null;
+                });
+            })
+            .then(function (payload) {
+                if (ticket !== sequence || !isOpen) {
+                    return;
+                }
+
+                handleResponse(payload);
+            })
+            .catch(function (error) {
+                if (ticket !== sequence || !isOpen || (error && "AbortError" === error.name)) {
+                    return;
+                }
+
+                showError(t("trmRequestFailed"));
             });
     }
 
-    function handleResponse(json) {
-        if (!json.success) {
-            setState("error");
-            elError.textContent = json.data && json.data.message ? json.data.message : "Unknown error.";
+    function handleResponse(payload) {
+        var nodes = elements();
+
+        if (!nodes) {
             return;
         }
 
-        const { table, columns, rows, total, paged, pages, per_page } = json.data;
+        if (!payload || true !== payload.success) {
+            showError(payload && payload.data && payload.data.message ? String(payload.data.message) : t("trmUnknownError"));
 
-        currentTable = table;
-        currentPage = paged;
+            return;
+        }
+
+        var data = payload.data || {};
+        var columns = Array.isArray(data.columns) ? data.columns : [];
+        var rows = Array.isArray(data.rows) ? data.rows : [];
+        var total = parseInt(data.total, 10) || 0;
+        var paged = Math.max(1, parseInt(data.paged, 10) || 1);
+        var pages = Math.max(1, parseInt(data.pages, 10) || 1);
+        var perPage = Math.max(1, parseInt(data.per_page, 10) || 1);
+
+        currentTable = data.table ? String(data.table) : currentTable;
         totalPages = pages;
-        totalRows = total;
 
-        const start = (paged - 1) * per_page + 1;
-        const end = Math.min(paged * per_page, total);
-        elCount.textContent = total > 0 ? `${start}–${end} / ${total} rows` : "0 rows";
+        if (total > 0) {
+            var start = (paged - 1) * perPage + 1;
+            var end = Math.min(paged * perPage, total);
 
-        if (rows.length === 0) {
+            nodes.count.textContent = formatNumber(start) + "–" + formatNumber(end) + " / " + formatNumber(total) + " " + t("trmRows");
+        } else {
+            nodes.count.textContent = t("trmNoRows");
+        }
+
+        if (0 === rows.length || 0 === columns.length) {
+            nodes.thead.innerHTML = "";
+            nodes.tbody.innerHTML = "";
             setState("empty");
-            hide(elPagination);
+            hide(nodes.pagination);
+
             return;
         }
 
-        const tr = document.createElement("tr");
-        columns.forEach((col) => {
-            const th = document.createElement("th");
-            th.textContent = col;
-            tr.appendChild(th);
-        });
-        elThead.innerHTML = "";
-        elThead.appendChild(tr);
-
-        elTbody.innerHTML = "";
-        rows.forEach((row) => {
-            const tr = document.createElement("tr");
-            columns.forEach((col) => {
-                const td = document.createElement("td");
-                const val = row[col];
-
-                if (val === null || val === undefined) {
-                    td.className = "cbdc-trm-null";
-                    td.textContent = "NULL";
-                } else {
-                    const inner = document.createElement("span");
-                    inner.className = "cbdc-trm-cell-inner";
-                    inner.textContent = String(val);
-                    inner.title = String(val);
-                    td.appendChild(inner);
-                }
-                tr.appendChild(td);
-            });
-            elTbody.appendChild(tr);
-        });
-
+        renderHead(nodes.thead, columns);
+        renderBody(nodes.tbody, columns, rows);
         setState("rows");
-
         buildPagination(paged, pages);
     }
 
-    function buildPagination(current, total) {
-        elPagination.innerHTML = "";
+    function renderHead(thead, columns) {
+        var row = document.createElement("tr");
 
-        if (total < 2) {
-            hide(elPagination);
-            return;
-        }
+        columns.forEach(function (column) {
+            var th = document.createElement("th");
 
-        elPagination.appendChild(makePageBtn("←", current - 1, current <= 1));
-
-        const window_size = 2;
-        const pages = new Set([1, total]);
-        for (let i = Math.max(2, current - window_size); i <= Math.min(total - 1, current + window_size); i++) {
-            pages.add(i);
-        }
-        const sorted = Array.from(pages).sort((a, b) => a - b);
-
-        let prev = null;
-        sorted.forEach((page) => {
-            if (prev !== null && page - prev > 1) {
-                const gap = document.createElement("span");
-                gap.className = "cbdc-page-gap";
-                gap.textContent = "…";
-                elPagination.appendChild(gap);
-            }
-
-            if (page === current) {
-                const span = document.createElement("span");
-                span.className = "current";
-                span.setAttribute("aria-current", "page");
-                span.textContent = page;
-                elPagination.appendChild(span);
-            } else {
-                elPagination.appendChild(makePageBtn(page, page, false));
-            }
-            prev = page;
+            th.textContent = column;
+            row.appendChild(th);
         });
 
-        elPagination.appendChild(makePageBtn("→", current + 1, current >= total));
+        thead.innerHTML = "";
+        thead.appendChild(row);
+    }
 
-        const form = document.createElement("form");
-        form.className = "cbdc-page-jump";
-        form.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const val = parseInt(input.value, 10);
-            if (val >= 1 && val <= totalPages) goToPage(val);
+    function renderBody(tbody, columns, rows) {
+        var fragment = document.createDocumentFragment();
+
+        rows.forEach(function (row) {
+            var tr = document.createElement("tr");
+
+            columns.forEach(function (column) {
+                var td = document.createElement("td");
+                var value = row ? row[column] : null;
+
+                if (null === value || "undefined" === typeof value) {
+                    td.className = "cbdc-trm-null";
+                    td.textContent = t("trmNull");
+                } else {
+                    var inner = document.createElement("span");
+
+                    inner.className = "cbdc-trm-cell-inner";
+                    inner.textContent = String(value);
+                    inner.title = String(value);
+                    td.appendChild(inner);
+                }
+
+                tr.appendChild(td);
+            });
+
+            fragment.appendChild(tr);
         });
 
-        const label = document.createElement("label");
-        label.className = "cbdc-page-jump-label";
-        label.textContent = cbdcI18n("Go to page:");
-
-        const input = document.createElement("input");
-        input.type = "number";
-        input.className = "cbdc-page-jump-input";
-        input.value = current;
-        input.min = 1;
-        input.max = total;
-
-        label.appendChild(input);
-        form.appendChild(label);
-
-        const btn = document.createElement("button");
-        btn.type = "submit";
-        btn.className = "button button-small cbdc-page-jump-btn";
-        btn.textContent = cbdcI18n("Go");
-        form.appendChild(btn);
-
-        elPagination.appendChild(form);
-        show(elPagination);
+        tbody.innerHTML = "";
+        tbody.appendChild(fragment);
     }
 
     function makePageBtn(label, page, disabled) {
-        const isArrow = label === "←" || label === "→";
+        var isArrow = "←" === label || "→" === label;
 
         if (disabled) {
-            const span = document.createElement("span");
+            var span = document.createElement("span");
+
             span.className = "cbdc-page-link cbdc-page-disabled";
             span.setAttribute("aria-disabled", "true");
             span.textContent = label;
+
             return span;
         }
 
-        const a = document.createElement("a");
-        a.href = "#";
-        a.className = "cbdc-page-link" + (isArrow ? (label === "←" ? " cbdc-page-prev" : " cbdc-page-next") : "");
-        a.textContent = label;
+        var link = document.createElement("a");
+
+        link.href = "#";
+        link.className = "cbdc-page-link" + (isArrow ? ("←" === label ? " cbdc-page-prev" : " cbdc-page-next") : "");
+        link.textContent = String(label);
 
         if (isArrow) {
-            a.setAttribute("aria-label", label === "←" ? "Previous page" : "Next page");
+            link.setAttribute("aria-label", "←" === label ? t("trmPreviousPage") : t("trmNextPage"));
         }
 
-        a.addEventListener("click", (e) => {
-            e.preventDefault();
+        link.addEventListener("click", function (event) {
+            event.preventDefault();
             goToPage(page);
         });
-        return a;
+
+        return link;
+    }
+
+    function buildJumpForm(current, total) {
+        var form = document.createElement("form");
+        var label = document.createElement("label");
+        var input = document.createElement("input");
+        var button = document.createElement("button");
+
+        form.className = "cbdc-page-jump";
+        label.className = "cbdc-page-jump-label";
+        label.textContent = t("trmGoToPage");
+
+        input.type = "number";
+        input.className = "cbdc-page-jump-input";
+        input.value = String(current);
+        input.min = "1";
+        input.max = String(total);
+
+        button.type = "submit";
+        button.className = "button button-small cbdc-page-jump-btn";
+        button.textContent = t("trmGo");
+
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            var target = parseInt(input.value, 10);
+
+            if (target >= 1 && target <= totalPages) {
+                goToPage(target);
+            }
+        });
+
+        label.appendChild(input);
+        form.appendChild(label);
+        form.appendChild(button);
+
+        return form;
+    }
+
+    function buildPagination(current, total) {
+        var nodes = elements();
+
+        if (!nodes) {
+            return;
+        }
+
+        nodes.pagination.innerHTML = "";
+
+        if (total < 2) {
+            hide(nodes.pagination);
+
+            return;
+        }
+
+        nodes.pagination.appendChild(makePageBtn("←", current - 1, current <= 1));
+
+        var pages = [1, total];
+        var i;
+
+        for (i = Math.max(2, current - WINDOW_SIZE); i <= Math.min(total - 1, current + WINDOW_SIZE); i++) {
+            pages.push(i);
+        }
+
+        pages = pages
+            .filter(function (page, index, list) {
+                return page >= 1 && page <= total && list.indexOf(page) === index;
+            })
+            .sort(function (a, b) {
+                return a - b;
+            });
+
+        var previous = null;
+
+        pages.forEach(function (page) {
+            if (null !== previous && page - previous > 1) {
+                var gap = document.createElement("span");
+
+                gap.className = "cbdc-page-gap";
+                gap.textContent = "…";
+                nodes.pagination.appendChild(gap);
+            }
+
+            if (page === current) {
+                var span = document.createElement("span");
+
+                span.className = "current";
+                span.setAttribute("aria-current", "page");
+                span.textContent = String(page);
+                nodes.pagination.appendChild(span);
+            } else {
+                nodes.pagination.appendChild(makePageBtn(page, page, false));
+            }
+
+            previous = page;
+        });
+
+        nodes.pagination.appendChild(makePageBtn("→", current + 1, current >= total));
+        nodes.pagination.appendChild(buildJumpForm(current, total));
+        show(nodes.pagination);
     }
 
     function goToPage(page) {
-        if (page < 1 || page > totalPages) return;
+        if (page < 1 || page > totalPages || "" === currentTable) {
+            return;
+        }
+
         fetchPage(currentTable, page);
     }
 
-    function cbdcI18n(text) {
-        return window.cbdcStrings && window.cbdcStrings[text] ? window.cbdcStrings[text] : text;
-    }
-
     function openModal(tableName) {
-        if (!tableName) return;
+        var nodes = elements();
+
+        if (!nodes || !tableName) {
+            return;
+        }
+
+        lastFocus = document.activeElement;
         currentTable = tableName;
-        elTitle.textContent = tableName;
-        modal.style.display = "flex";
+        totalPages = 1;
+
+        nodes.title.textContent = tableName;
+        nodes.modal.style.display = "flex";
+        nodes.modal.removeAttribute("aria-hidden");
         document.body.style.overflow = "hidden";
-        btnClose.focus();
+        isOpen = true;
+
+        if (nodes.close) {
+            nodes.close.focus();
+        }
+
         fetchPage(tableName, 1);
     }
 
     function closeModal() {
-        modal.style.display = "none";
-        document.body.style.overflow = "";
+        var nodes = elements();
+
+        abortPending();
+        sequence++;
+        isOpen = false;
         currentTable = "";
-        elThead.innerHTML = "";
-        elTbody.innerHTML = "";
-        elPagination.innerHTML = "";
+        totalPages = 1;
+
+        if (!nodes) {
+            return;
+        }
+
+        nodes.modal.style.display = "none";
+        nodes.modal.setAttribute("aria-hidden", "true");
+        document.body.style.overflow = "";
+        nodes.thead.innerHTML = "";
+        nodes.tbody.innerHTML = "";
+        nodes.pagination.innerHTML = "";
+        nodes.count.textContent = "";
         setState("loading");
-        hide(elPagination);
+        hide(nodes.pagination);
+
+        if (lastFocus && "function" === typeof lastFocus.focus && document.body.contains(lastFocus)) {
+            lastFocus.focus();
+        }
+
+        lastFocus = null;
     }
 
-    btnClose.addEventListener("click", closeModal);
+    function trapFocus(event) {
+        var nodes = elements();
 
-    backdrop.addEventListener("click", closeModal);
+        if (!nodes || "Tab" !== event.key) {
+            return;
+        }
 
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && modal.style.display !== "none") {
+        var focusable = Array.prototype.filter.call(nodes.modal.querySelectorAll(FOCUSABLE), function (node) {
+            return null !== node.offsetParent;
+        });
+
+        if (0 === focusable.length) {
+            return;
+        }
+
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+
+            return;
+        }
+
+        if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    }
+
+    document.addEventListener("click", function (event) {
+        var target = event.target;
+
+        if (!target || "function" !== typeof target.closest) {
+            return;
+        }
+
+        var trigger = target.closest(".cbdc-table-rows-trigger");
+
+        if (trigger) {
+            event.preventDefault();
+            openModal(trigger.dataset.table || trigger.getAttribute("data-table") || "");
+
+            return;
+        }
+
+        if (!isOpen) {
+            return;
+        }
+
+        if (target.id === IDS.close || target.closest("#" + IDS.close)) {
+            closeModal();
+
+            return;
+        }
+
+        if (target.classList && target.classList.contains("cbdc-trm-backdrop")) {
             closeModal();
         }
     });
 
-    document.addEventListener("click", (e) => {
-        const trigger = e.target.closest(".cbdc-table-rows-trigger");
-        if (!trigger) return;
-        e.preventDefault();
-        const tableName = trigger.dataset.table || trigger.getAttribute("data-table");
-        openModal(tableName);
+    document.addEventListener("keydown", function (event) {
+        if (!isOpen) {
+            return;
+        }
+
+        if ("Escape" === event.key || "Esc" === event.key) {
+            closeModal();
+
+            return;
+        }
+
+        trapFocus(event);
     });
 })();

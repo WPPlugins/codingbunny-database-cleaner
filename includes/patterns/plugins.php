@@ -84,6 +84,12 @@ return [
 'tadv_' => ['name' => 'Advanced Editor Tools', 'slug' => 'tinymce-advanced'],
 'tadv-' => ['name' => 'Advanced Editor Tools', 'slug' => 'tinymce-advanced'],
 
+// === Advanced IP Blocker === *
+'advaipbl_' => ['name' => 'Advanced IP Blocker', 'slug' => 'advanced-ip-blocker'],
+'advaipbl-' => ['name' => 'Advanced IP Blocker', 'slug' => 'advanced-ip-blocker'],
+'wp_advaipbl_' => ['name' => 'Advanced IP Blocker', 'slug' => 'advanced-ip-blocker'],
+'wp_ajax_advaipbl_' => ['name' => 'Advanced IP Blocker', 'slug' => 'advanced-ip-blocker'],
+
 // === Advanced Shipment Tracking for WooCommerce === *
 '_ast_' => [
 ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
@@ -889,6 +895,9 @@ return [
 'resque_cleanup_jobs' => ['name' => 'Pretty Links', 'slug' => 'pretty-link'],
 'resque_run_jobs' => ['name' => 'Pretty Links', 'slug' => 'pretty-link'],
 
+// === Pricing Table by Supsystic === *
+'pts_' => ['name' => 'Pricing Table by Supsystic', 'slug' => 'pricing-table-by-supsystic'],
+
 // === Product Feed PRO for WooCommerce ===
 'adt_pfp_' => 'Product Feed PRO for WooCommerce',
 'woosea_' => 'Product Feed PRO for WooCommerce',
@@ -1155,6 +1164,10 @@ return [
 // === TranslatePress ===
 'translatepress_' => ['name' => 'TranslatePress', 'slug' => 'translatepress-multilingual'],
 'trp_' => ['name' => 'TranslatePress', 'slug' => 'translatepress-multilingual'],
+
+// === Translera – Automatic Google Translate for Multilingual Websites === *
+'translera_' => ['name' => 'Translera – Automatic Google Translate for Multilingual Websites', 'slug' => 'translera'],
+'translera-' => ['name' => 'Translera – Automatic Google Translate for Multilingual Websites', 'slug' => 'translera'],
 
 // === Trustpilot-reviews ===
 'trustpilot_' => 'Trustpilot-reviews',

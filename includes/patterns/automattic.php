@@ -222,6 +222,7 @@ return [
     'woocommerce_paypal_settings' => ['name' => 'WooCommerce', 'slug' => 'woocommerce'],
 
     /** ================= Action Scheduler ================= */
+	'_actions_scheduled' => ['name' => 'Action Scheduler', 'slug' => 'action-scheduler'],
     'action_scheduler/' => ['name' => 'Action Scheduler', 'slug' => 'action-scheduler'],
     'action_scheduler_' => ['name' => 'Action Scheduler', 'slug' => 'action-scheduler'],
     'actionscheduler_' => ['name' => 'Action Scheduler', 'slug' => 'action-scheduler'],
