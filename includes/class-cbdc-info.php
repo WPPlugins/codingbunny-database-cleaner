@@ -51,7 +51,7 @@ trait CBDC_Admin_Notice_Builder
 
     protected function is_time_sensitive_insight($tab)
     {
-        $tabs = (array) apply_filters('cbdc_time_sensitive_insight_tabs', ['transients', 'oembed']);
+        $tabs = (array) apply_filters('cbdc_time_sensitive_insight_tabs', ['transients', 'oembed', 'wc-customers']);
 
         return in_array((string) $tab, array_map('strval', $tabs), true);
     }
@@ -60,6 +60,7 @@ trait CBDC_Admin_Notice_Builder
     {
         $locale = function_exists('determine_locale') ? determine_locale() : get_locale();
         $signature = function_exists('cbdc_data_cache_signature') ? (string) cbdc_data_cache_signature() : '';
+        $signature .= function_exists('cbdc_wc_cache_version') ? '|wc' . (int) cbdc_wc_cache_version() : '';
         $window = $this->is_time_sensitive_insight($tab) ? (int) floor(time() / max(1, (int) apply_filters('cbdc_insight_time_window', MINUTE_IN_SECONDS))) : 0;
 
         return md5((string) $tab . '|' . (int) get_current_user_id() . '|' . (string) $locale . '|' . (is_multisite() ? (int) get_current_blog_id() : 0) . '|' . $signature . '|' . $window);
@@ -1032,8 +1033,8 @@ trait CBDC_Admin_Notice_Builder
         $parts[] = $this->build_plural_sentence(
             $orphans,
             _n(
-                '<strong>%1$s comment</strong> is orphaned, meaning its parent post no longer exists.',
-                '<strong>%1$s comments</strong> are orphaned, meaning their parent posts no longer exist.',
+                '<strong>%1$s comment</strong> is orphaned: the post or the comment it replied to no longer exists.',
+                '<strong>%1$s comments</strong> are orphaned: the posts or the comments they replied to no longer exist.',
                 $orphans,
                 'codingbunny-database-cleaner'
             )
@@ -1054,6 +1055,388 @@ trait CBDC_Admin_Notice_Builder
         return [
             'text' => implode(' ', array_filter($parts)),
             'tone' => $has_actionable ? 'warning' : 'clean',
+        ];
+    }
+
+    protected function build_tab_summary_message_wc_products()
+    {
+        if (!function_exists('cbdc_wcp_tab_counts') || !function_exists('cbdc_wcp_available') || !cbdc_wcp_available()) {
+            return null;
+        }
+
+        $counts = cbdc_wcp_tab_counts('all', '');
+        $total = isset($counts['all']) ? (int) $counts['all'] : 0;
+
+        if (0 === $total) {
+            return $this->build_clean_section_message(__('product leftovers', 'codingbunny-database-cleaner'));
+        }
+
+        $leftover_products = (int) ($counts['leftover_products'] ?? 0);
+        $editor = (int) ($counts['trashed'] ?? 0) + (int) ($counts['auto_drafts'] ?? 0) + (int) ($counts['revisions'] ?? 0);
+        $variations = (int) ($counts['variations_orphan'] ?? 0);
+        $attributes = (int) ($counts['attribute_terms_orphan'] ?? 0);
+        $terms = (int) ($counts['relationships_orphan'] ?? 0);
+        $meta = (int) ($counts['meta_orphan'] ?? 0);
+        $missing = (int) ($counts['missing_data'] ?? 0);
+
+        $parts = [$this->build_intro_sentence($total, __('product leftovers', 'codingbunny-database-cleaner'))];
+
+        $parts[] = $this->build_plural_sentence(
+            $leftover_products,
+            _n(
+                '<strong>%1$s product</strong> was left behind when WooCommerce was removed.',
+                '<strong>%1$s products</strong> were left behind when WooCommerce was removed.',
+                $leftover_products,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $parts[] = $this->build_plural_sentence(
+            $editor,
+            _n(
+                '<strong>%1$s trashed product, auto-draft or revision</strong> can be deleted.',
+                '<strong>%1$s trashed products, auto-drafts and revisions</strong> can be deleted.',
+                $editor,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $parts[] = $this->build_plural_sentence(
+            $variations,
+            _n(
+                '<strong>%1$s product variation</strong> no longer has a parent product and can be deleted safely.',
+                '<strong>%1$s product variations</strong> no longer have a parent product and can be deleted safely.',
+                $variations,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $parts[] = $this->build_plural_sentence(
+            $attributes,
+            _n(
+                '<strong>%1$s product attribute</strong> is not used by any product.',
+                '<strong>%1$s product attributes</strong> are not used by any product.',
+                $attributes,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $parts[] = $this->build_plural_sentence(
+            $terms,
+            _n(
+                '<strong>%1$s deleted product</strong> is still assigned to categories, tags or attributes.',
+                '<strong>%1$s deleted products</strong> are still assigned to categories, tags or attributes.',
+                $terms,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $parts[] = $this->build_plural_sentence(
+            $meta,
+            _n(
+                '<strong>%1$s deleted product</strong> still has meta data in the database.',
+                '<strong>%1$s deleted products</strong> still have meta data in the database.',
+                $meta,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $parts[] = $this->build_plural_sentence(
+            $missing,
+            _n(
+                '<strong>%1$s product</strong> has no title, no price or no variations. It is a real product, so review it before deleting: it is never removed automatically.',
+                '<strong>%1$s products</strong> have no title, no price or no variations. They are real products, so review them before deleting: they are never removed automatically.',
+                $missing,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        return [
+            'text' => implode(' ', array_filter($parts)),
+            'tone' => $total > 0 ? 'warning' : 'clean',
+        ];
+    }
+
+    protected function build_tab_summary_message_wc_orders()
+    {
+        if (!function_exists('cbdc_wco_tab_counts') || !function_exists('cbdc_wco_available') || !cbdc_wco_available()) {
+            return null;
+        }
+
+        $counts = cbdc_wco_tab_counts('all', '');
+        $total = isset($counts['all']) ? (int) $counts['all'] : 0;
+
+        if (0 === $total) {
+            return $this->build_clean_section_message(__('order leftovers', 'codingbunny-database-cleaner'));
+        }
+
+        $trashed = (int) ($counts['trashed'] ?? 0);
+        $drafts = (int) ($counts['checkout_draft'] ?? 0);
+        $unpaid = (int) ($counts['pending'] ?? 0) + (int) ($counts['failed'] ?? 0) + (int) ($counts['cancelled'] ?? 0);
+        $orphaned_customers = (int) ($counts['missing_user'] ?? 0);
+        $leftover_orders = (int) ($counts['leftover_orders'] ?? 0) + (int) ($counts['leftover_order_posts'] ?? 0);
+
+        $rows = 0;
+
+        foreach (['order_items_orphan', 'order_itemmeta_orphan', 'addresses_orphan', 'operational_orphan'] as $group_key) {
+            $rows += (int) ($counts[$group_key] ?? 0);
+        }
+
+        $days = function_exists('cbdc_wc_min_order_age_days') ? (int) cbdc_wc_min_order_age_days() : 30;
+        $shared = function_exists('cbdc_wco_group_is_shared') && cbdc_wco_group_is_shared('trashed');
+
+        $parts = [$this->build_intro_sentence($total, __('order leftovers', 'codingbunny-database-cleaner'))];
+
+        if ($leftover_orders > 0) {
+            $parts[] = sprintf(
+                /* translators: %s: number of orders. */
+                _n(
+                    '<strong>%s order</strong> was left behind when WooCommerce was removed. Orders may be needed for your records, so review them before deleting: they are never removed automatically.',
+                    '<strong>%s orders</strong> were left behind when WooCommerce was removed. Orders may be needed for your records, so review them before deleting: they are never removed automatically.',
+                    $leftover_orders,
+                    'codingbunny-database-cleaner'
+                ),
+                number_format_i18n($leftover_orders)
+            );
+        }
+
+        if ($unpaid > 0) {
+            $parts[] = sprintf(
+                /* translators: 1: number of unpaid orders, 2: number of days. */
+                _n(
+                    '<strong>%1$s pending, failed or canceled order</strong> has not changed for more than %2$s days. It is a real order, so review it before deleting: it is never removed automatically.',
+                    '<strong>%1$s pending, failed or canceled orders</strong> have not changed for more than %2$s days. They are real orders, so review them before deleting: they are never removed automatically.',
+                    $unpaid,
+                    'codingbunny-database-cleaner'
+                ),
+                number_format_i18n($unpaid),
+                number_format_i18n($days)
+            );
+        }
+
+        $parts[] = $this->build_plural_sentence(
+            $drafts,
+            _n(
+                '<strong>%1$s guest order</strong> was abandoned at checkout before payment.',
+                '<strong>%1$s guest orders</strong> were abandoned at checkout before payment.',
+                $drafts,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        if ($trashed > 0) {
+            $parts[] = $shared
+                ? $this->build_plural_sentence(
+                    $trashed,
+                    _n(
+                        '<strong>%1$s order</strong> is in the trash. It is also counted in the Posts tab, because this store keeps orders as posts.',
+                        '<strong>%1$s orders</strong> are in the trash. They are also counted in the Posts tab, because this store keeps orders as posts.',
+                        $trashed,
+                        'codingbunny-database-cleaner'
+                    )
+                )
+                : $this->build_plural_sentence(
+                    $trashed,
+                    _n(
+                        '<strong>%1$s order</strong> is in the trash and can be deleted permanently.',
+                        '<strong>%1$s orders</strong> are in the trash and can be deleted permanently.',
+                        $trashed,
+                        'codingbunny-database-cleaner'
+                    )
+                );
+        }
+
+        $parts[] = $this->build_plural_sentence(
+            $rows,
+            _n(
+                '<strong>%1$s row</strong> of items, item meta, addresses or operational data belongs to an order that no longer exists.',
+                '<strong>%1$s rows</strong> of items, item meta, addresses or operational data belong to orders that no longer exist.',
+                $rows,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $parts[] = $this->build_plural_sentence(
+            $orphaned_customers,
+            _n(
+                '<strong>%1$s order</strong> is still linked to a customer account that no longer exists and can be turned into a guest order.',
+                '<strong>%1$s orders</strong> are still linked to customer accounts that no longer exist and can be turned into guest orders.',
+                $orphaned_customers,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $automatic = $drafts + $rows + ($shared ? 0 : $trashed);
+
+        return [
+            'text' => implode(' ', array_filter($parts)),
+            'tone' => $automatic + $unpaid + $trashed + $orphaned_customers + $leftover_orders > 0 ? 'warning' : 'clean',
+        ];
+    }
+
+    protected function build_tab_summary_message_wc_coupons()
+    {
+        if (!function_exists('cbdc_wccp_tab_counts') || !function_exists('cbdc_wccp_available') || !cbdc_wccp_available()) {
+            return null;
+        }
+
+        $counts = cbdc_wccp_tab_counts('all', '');
+        $total = isset($counts['all']) ? (int) $counts['all'] : 0;
+
+        if (0 === $total) {
+            return $this->build_clean_section_message(__('coupon leftovers', 'codingbunny-database-cleaner'));
+        }
+
+        $expired = (int) ($counts['expired'] ?? 0);
+        $unused = (int) ($counts['unused'] ?? 0);
+        $trashed = (int) ($counts['trashed'] ?? 0);
+        $leftover_coupons = (int) ($counts['leftover_coupons'] ?? 0);
+        $days = function_exists('cbdc_wccp_retention_days') ? (int) cbdc_wccp_retention_days() : 30;
+
+        $parts = [$this->build_intro_sentence($total, __('coupon leftovers', 'codingbunny-database-cleaner'))];
+
+        $parts[] = $this->build_plural_sentence(
+            $leftover_coupons,
+            _n(
+                '<strong>%1$s coupon</strong> was left behind when WooCommerce was removed.',
+                '<strong>%1$s coupons</strong> were left behind when WooCommerce was removed.',
+                $leftover_coupons,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        if ($expired > 0) {
+            $parts[] = sprintf(
+                /* translators: 1: number of coupons, 2: number of days. */
+                _n(
+                    '<strong>%1$s coupon</strong> expired more than %2$s days ago.',
+                    '<strong>%1$s coupons</strong> expired more than %2$s days ago.',
+                    $expired,
+                    'codingbunny-database-cleaner'
+                ),
+                number_format_i18n($expired),
+                number_format_i18n($days)
+            );
+        }
+
+        if ($unused > 0) {
+            $parts[] = sprintf(
+                /* translators: 1: number of coupons, 2: number of days. */
+                _n(
+                    '<strong>%1$s coupon</strong> has never been used in more than %2$s days.',
+                    '<strong>%1$s coupons</strong> have never been used in more than %2$s days.',
+                    $unused,
+                    'codingbunny-database-cleaner'
+                ),
+                number_format_i18n($unused),
+                number_format_i18n(function_exists('cbdc_wccp_unused_days') ? (int) cbdc_wccp_unused_days() : 90)
+            );
+        }
+
+        if ($expired + $unused > 0) {
+            $parts[] = __('You may still want to reactivate some of them, so review them before deleting: they are never removed automatically.', 'codingbunny-database-cleaner');
+        }
+
+        $parts[] = $this->build_plural_sentence(
+            $trashed,
+            _n(
+                '<strong>%1$s coupon</strong> is in the trash and can be deleted.',
+                '<strong>%1$s coupons</strong> are in the trash and can be deleted.',
+                $trashed,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        return [
+            'text' => implode(' ', array_filter($parts)),
+            'tone' => 'warning',
+        ];
+    }
+
+    protected function build_tab_summary_message_wc_customers()
+    {
+        if (!function_exists('cbdc_wcc_tab_counts') || !function_exists('cbdc_wcc_available') || !cbdc_wcc_available()) {
+            return null;
+        }
+
+        $counts = cbdc_wcc_tab_counts('all', '');
+        $total = isset($counts['all']) ? (int) $counts['all'] : 0;
+
+        if (0 === $total) {
+            return $this->build_clean_section_message(__('customer leftovers', 'codingbunny-database-cleaner'));
+        }
+
+        $customers = (int) ($counts['customers_no_orders'] ?? 0);
+        $meta = (int) ($counts['meta_orphan'] ?? 0);
+        $lookup = (int) ($counts['customer_lookup_orphan'] ?? 0);
+        $inactive = (int) ($counts['inactive'] ?? 0);
+        $sessions = (int) ($counts['sessions_expired'] ?? 0);
+        $inactive_days = function_exists('cbdc_wcc_inactive_with_orders_days') ? (int) cbdc_wcc_inactive_with_orders_days() : 730;
+        $days = function_exists('cbdc_wcc_inactive_days') ? (int) cbdc_wcc_inactive_days() : 30;
+
+        $parts = [$this->build_intro_sentence($total, __('customer leftovers', 'codingbunny-database-cleaner'))];
+
+        if ($customers > 0) {
+            $parts[] = sprintf(
+                /* translators: 1: number of customer accounts, 2: number of days. */
+                _n(
+                    '<strong>%1$s customer account</strong> has never placed an order and has not been active for more than %2$s days. It is a real account, so review it before deleting: it is never removed automatically.',
+                    '<strong>%1$s customer accounts</strong> have never placed an order and have not been active for more than %2$s days. They are real accounts, so review them before deleting: they are never removed automatically.',
+                    $customers,
+                    'codingbunny-database-cleaner'
+                ),
+                number_format_i18n($customers),
+                number_format_i18n($days)
+            );
+        }
+
+        $parts[] = $this->build_plural_sentence(
+            $meta,
+            _n(
+                '<strong>%1$s deleted customer</strong> still has billing, shipping or store data in the database.',
+                '<strong>%1$s deleted customers</strong> still have billing, shipping or store data in the database.',
+                $meta,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        $parts[] = $this->build_plural_sentence(
+            $lookup,
+            _n(
+                '<strong>%1$s analytics customer</strong> belongs to a user that no longer exists and has no orders in the reports.',
+                '<strong>%1$s analytics customers</strong> belong to users that no longer exist and have no orders in the reports.',
+                $lookup,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        if ($inactive > 0) {
+            $parts[] = sprintf(
+                /* translators: 1: number of customer accounts, 2: number of days. */
+                _n(
+                    '<strong>%1$s customer</strong> ordered in the past but has not logged in or ordered for more than %2$s days. Deleting the account keeps the orders as guest orders; it is never removed automatically.',
+                    '<strong>%1$s customers</strong> ordered in the past but have not logged in or ordered for more than %2$s days. Deleting the accounts keeps the orders as guest orders; they are never removed automatically.',
+                    $inactive,
+                    'codingbunny-database-cleaner'
+                ),
+                number_format_i18n($inactive),
+                number_format_i18n($inactive_days)
+            );
+        }
+
+        $parts[] = $this->build_plural_sentence(
+            $sessions,
+            _n(
+                '<strong>%1$s customer session</strong> has expired and can be deleted safely.',
+                '<strong>%1$s customer sessions</strong> have expired and can be deleted safely.',
+                $sessions,
+                'codingbunny-database-cleaner'
+            )
+        );
+
+        return [
+            'text' => implode(' ', array_filter($parts)),
+            'tone' => 'warning',
         ];
     }
 }

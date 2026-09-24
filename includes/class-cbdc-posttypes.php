@@ -15,7 +15,6 @@ defined('CBDC_PT_CACHE_VERSION_OPTION') || define('CBDC_PT_CACHE_VERSION_OPTION'
 defined('CBDC_PT_PER_PAGE_DEFAULT') || define('CBDC_PT_PER_PAGE_DEFAULT', 50);
 
 if (!class_exists('CBDC_Cache_Bucket')) {
-	
     final class CBDC_Cache_Bucket
     {
         const MAX_ENTRIES = 250;
@@ -272,7 +271,49 @@ function cbdc_posttypes_bump_cache_version()
 function cbdc_posttypes_cache_key()
 {
     $version = function_exists('cbdc_get_patterns_version') ? (string) cbdc_get_patterns_version() : '0';
-    return CBDC_PT_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_posttypes_cache_version());
+    return CBDC_PT_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_posttypes_cache_version() . '|' . implode(',', cbdc_posttypes_excluded_types()));
+}
+
+function cbdc_posttypes_excluded_types()
+{
+    if (function_exists('cbdc_posts_excluded_types')) {
+        return cbdc_posts_excluded_types();
+    }
+
+    $types = [];
+
+    foreach ((array) apply_filters('cbdc_posts_excluded_post_types', []) as $type) {
+        $type = sanitize_key((string) $type);
+
+        if ('' !== $type && 'revision' !== $type && 'attachment' !== $type) {
+            $types[] = $type;
+        }
+    }
+
+    $types = array_values(array_unique($types));
+    sort($types);
+
+    return $types;
+}
+
+function cbdc_posttypes_exclusion_sql()
+{
+    if (function_exists('cbdc_posts_type_exclusion')) {
+        return cbdc_posts_type_exclusion('post_type');
+    }
+
+    $types = cbdc_posttypes_excluded_types();
+
+    if (empty($types)) {
+        return ['sql' => '', 'params' => []];
+    }
+
+    return ['sql' => 'post_type NOT IN ( ' . implode(', ', array_fill(0, count($types), '%s')) . ' )', 'params' => $types];
+}
+
+function cbdc_posttypes_is_excluded($slug)
+{
+    return in_array((string) $slug, cbdc_posttypes_excluded_types(), true);
 }
 
 function cbdc_posttypes_cache_id($suffix)
@@ -459,8 +500,6 @@ function cbdc_is_protected_post_type($slug)
 
 function cbdc_posttypes_excluded_statuses($slug = '')
 {
-    // Attachments legitimately live in the "inherit" status, so excluding it for
-    // them would always report zero media.
     return 'attachment' === (string) $slug ? ['auto-draft'] : ['auto-draft', 'inherit'];
 }
 
@@ -476,14 +515,13 @@ function cbdc_posttypes_scan_site($site_id)
 
     global $wpdb;
 
+    $exclusion = cbdc_posttypes_exclusion_sql();
+    $scan_sql = 'SELECT post_type, post_status, COUNT(*) AS cnt, COALESCE(SUM(LENGTH(post_content) + LENGTH(post_title) + LENGTH(post_excerpt)), 0) AS sz FROM ' . $wpdb->posts . ('' === $exclusion['sql'] ? '' : ' WHERE ' . $exclusion['sql']) . ' GROUP BY post_type, post_status';
+
     $rows = $wpdb->get_results(
-        "SELECT post_type, post_status, COUNT(*) AS cnt,
-				COALESCE(SUM(LENGTH(post_content) + LENGTH(post_title) + LENGTH(post_excerpt)), 0) AS sz
-		 FROM " .
-            $wpdb->posts .
-            ' GROUP BY post_type, post_status',
+        empty($exclusion['params']) ? $scan_sql : $wpdb->prepare($scan_sql, $exclusion['params']), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         ARRAY_A
-    );
+    ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
     $scan = [
         'types' => [],
@@ -501,7 +539,7 @@ function cbdc_posttypes_scan_site($site_id)
         $cnt = isset($row['cnt']) ? (int) $row['cnt'] : 0;
         $size = isset($row['sz']) ? (int) $row['sz'] : 0;
 
-        if ('' === $type) {
+        if ('' === $type || cbdc_posttypes_is_excluded($type)) {
             continue;
         }
 
@@ -636,6 +674,10 @@ function cbdc_build_posttypes_data($search = '')
             $slug = (string) $slug;
             $seen[$slug] = true;
 
+            if (cbdc_posttypes_is_excluded($slug)) {
+                continue;
+            }
+
             if ('' !== $search && false === mb_stripos($slug, $search, 0, 'UTF-8')) {
                 continue;
             }
@@ -769,6 +811,12 @@ function cbdc_posttypes_delete_batches($where_sql, array $where_params, $site_id
 
     $deleted = 0;
     $attempted = [];
+    $exclusion = cbdc_posttypes_exclusion_sql();
+
+    if ('' !== $exclusion['sql']) {
+        $where_sql = '( ' . $where_sql . ' ) AND ' . $exclusion['sql'];
+        $where_params = array_merge($where_params, $exclusion['params']);
+    }
 
     while ($deleted < $budget) {
         $take = (int) min($batch, $budget - $deleted);
@@ -827,7 +875,7 @@ function cbdc_delete_posts_by_type_and_status($post_type, $status, $batch_size =
         return 0;
     }
 
-    if (cbdc_is_protected_post_type($post_type)) {
+    if (cbdc_is_protected_post_type($post_type) || cbdc_posttypes_is_excluded($post_type)) {
         cbdc_posttypes_state('protected', (int) cbdc_posttypes_state('protected') + 1);
         cbdc_posttypes_log(sprintf('protected post type refused: %s', $post_type));
 

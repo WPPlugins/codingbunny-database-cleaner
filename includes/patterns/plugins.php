@@ -90,6 +90,14 @@ return [
 'wp_advaipbl_' => ['name' => 'Advanced IP Blocker', 'slug' => 'advanced-ip-blocker'],
 'wp_ajax_advaipbl_' => ['name' => 'Advanced IP Blocker', 'slug' => 'advanced-ip-blocker'],
 
+// === Advanced Download Offloader === *
+'advdo-' => ['name' => 'Advanced Download Offloader', 'slug' => 'advanced-download-offloader'],
+'advdo_' => ['name' => 'Advanced Download Offloader', 'slug' => 'advanced-download-offloader'],
+
+// === Advanced Media Offloader === *
+'advmo-' => ['name' => 'Advanced Media Offloader', 'slug' => 'advanced-media-offloader'],
+'advmo_' => ['name' => 'Advanced Media Offloader', 'slug' => 'advanced-media-offloader'],
+
 // === Advanced Shipment Tracking for WooCommerce === *
 '_ast_' => [
 ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
@@ -508,7 +516,7 @@ return [
 'freemius' => 'Freemius',
 'fs_' => 'Freemius',
 'fs_data_sync_' => 'Freemius',
-	
+
 // === FV Player 8 ===
 'fv_' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
 'fv-' => ['name' => 'FV Player 8', 'slug' => 'fv-player'],
@@ -1182,7 +1190,7 @@ return [
 
 // === Ultimate FAQ ===
 'ufaq_' => ['name' => 'Ultimate FAQ', 'slug' => 'ultimate-faqs'],
-	
+
 // === Ultimate Member ===
 '_um_' => ['name' => 'Ultimate Member', 'slug' => 'ultimate-member'],
 'um_' => ['name' => 'Ultimate Member', 'slug' => 'ultimate-member'],

@@ -272,10 +272,17 @@ function cbdc_usermeta_bump_cache_version()
     update_site_option(CBDC_USERMETA_CACHE_VERSION_OPTION, cbdc_usermeta_cache_version() + 1);
 }
 
+function cbdc_usermeta_orphan_exclusion_sql()
+{
+    $sql = trim((string) apply_filters('cbdc_usermeta_orphan_exclusion_sql', ''));
+
+    return '' === $sql ? '' : ' AND ' . $sql;
+}
+
 function cbdc_usermeta_cache_key()
 {
     $version = function_exists('cbdc_get_patterns_version') ? (string) cbdc_get_patterns_version() : '0';
-    return CBDC_USERMETA_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_usermeta_cache_version() . '|' . (int) get_current_blog_id());
+    return CBDC_USERMETA_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_usermeta_cache_version() . '|' . (int) get_current_blog_id() . '|' . cbdc_usermeta_orphan_exclusion_sql());
 }
 
 function cbdc_usermeta_cache_id($suffix)
@@ -590,7 +597,7 @@ function cbdc_usermeta_count_orphans($search = '')
         $wpdb->usermeta .
         ' um LEFT JOIN ' .
         $wpdb->users .
-        ' u ON u.ID = um.user_id WHERE u.ID IS NULL' .
+        ' u ON u.ID = um.user_id WHERE u.ID IS NULL' . cbdc_usermeta_orphan_exclusion_sql() .
         cbdc_usermeta_search_clause($search);
 
     $count = (int) $wpdb->get_var($sql);
@@ -624,7 +631,7 @@ function cbdc_usermeta_count_orphans_for_site($site_id, $search = '')
     foreach (array_chunk($site_keys, max(1, (int) CBDC_USERMETA_KEYS_CHUNK)) as $chunk) {
         $placeholders = implode(',', array_fill(0, count($chunk), '%s'));
         $sql = $wpdb->prepare(
-            'SELECT COUNT(*) FROM ' . $wpdb->usermeta . ' um LEFT JOIN ' . $wpdb->users . ' u ON u.ID = um.user_id WHERE u.ID IS NULL AND um.meta_key IN (' . $placeholders . ')',
+            'SELECT COUNT(*) FROM ' . $wpdb->usermeta . ' um LEFT JOIN ' . $wpdb->users . ' u ON u.ID = um.user_id WHERE u.ID IS NULL' . cbdc_usermeta_orphan_exclusion_sql() . ' AND um.meta_key IN (' . $placeholders . ')',
             $chunk
         );
 
@@ -651,7 +658,7 @@ function cbdc_usermeta_fetch_orphan_page($limit, $offset, $orderby, $order, $sea
         ' um LEFT JOIN ' .
         $wpdb->users .
         ' u ON u.ID = um.user_id
-		 WHERE u.ID IS NULL' .
+		 WHERE u.ID IS NULL' . cbdc_usermeta_orphan_exclusion_sql() .
         cbdc_usermeta_search_clause($search) .
         ' ORDER BY ' .
         $orderby_sql .
@@ -679,7 +686,7 @@ function cbdc_usermeta_orphan_map_for_ids(array $umeta_ids)
     foreach (array_chunk($umeta_ids, max(1, (int) CBDC_USERMETA_KEYS_CHUNK)) as $chunk) {
         $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
         $sql = $wpdb->prepare(
-            'SELECT um.umeta_id FROM ' . $wpdb->usermeta . ' um LEFT JOIN ' . $wpdb->users . ' u ON u.ID = um.user_id WHERE u.ID IS NULL AND um.umeta_id IN (' . $placeholders . ')',
+            'SELECT um.umeta_id FROM ' . $wpdb->usermeta . ' um LEFT JOIN ' . $wpdb->users . ' u ON u.ID = um.user_id WHERE u.ID IS NULL' . cbdc_usermeta_orphan_exclusion_sql() . ' AND um.umeta_id IN (' . $placeholders . ')',
             $chunk
         );
 
@@ -710,7 +717,7 @@ function cbdc_usermeta_get_orphaned_meta_ids($search = '')
         $wpdb->usermeta .
         ' um LEFT JOIN ' .
         $wpdb->users .
-        ' u ON u.ID = um.user_id WHERE u.ID IS NULL' .
+        ' u ON u.ID = um.user_id WHERE u.ID IS NULL' . cbdc_usermeta_orphan_exclusion_sql() .
         cbdc_usermeta_search_clause($search) .
         ' ORDER BY um.umeta_id ASC';
 
@@ -760,7 +767,7 @@ function cbdc_usermeta_get_orphaned_ids_for_site($site_id, $search = '')
             $wpdb->usermeta .
             ' um LEFT JOIN ' .
             $wpdb->users .
-            ' u ON u.ID = um.user_id WHERE u.ID IS NULL AND um.meta_key IN (' .
+            ' u ON u.ID = um.user_id WHERE u.ID IS NULL' . cbdc_usermeta_orphan_exclusion_sql() . ' AND um.meta_key IN (' .
             $placeholders .
             ')';
 
@@ -921,7 +928,7 @@ function cbdc_usermeta_count_enhanced()
 
     $meta_keys = array_values(array_unique(array_map('strval', cbdc_usermeta_classify_keys('')['not-used'])));
 
-    $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->usermeta . ' um LEFT JOIN ' . $wpdb->users . ' u ON u.ID = um.user_id WHERE u.ID IS NULL'); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->usermeta . ' um LEFT JOIN ' . $wpdb->users . ' u ON u.ID = um.user_id WHERE u.ID IS NULL' . cbdc_usermeta_orphan_exclusion_sql()); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
     foreach (array_chunk($meta_keys, max(1, (int) CBDC_USERMETA_KEYS_CHUNK)) as $chunk) {
         $placeholders = implode(',', array_fill(0, count($chunk), '%s'));

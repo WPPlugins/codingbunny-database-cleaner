@@ -272,10 +272,17 @@ function cbdc_postmeta_bump_cache_version()
     update_site_option(CBDC_PM_CACHE_VERSION_OPTION, cbdc_postmeta_cache_version() + 1);
 }
 
+function cbdc_postmeta_orphan_exclusion_sql()
+{
+    $sql = trim((string) apply_filters('cbdc_postmeta_orphan_exclusion_sql', ''));
+
+    return '' === $sql ? '' : ' AND ' . $sql;
+}
+
 function cbdc_postmeta_cache_key()
 {
     $version = function_exists('cbdc_get_patterns_version') ? (string) cbdc_get_patterns_version() : '0';
-    return CBDC_PM_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_postmeta_cache_version());
+    return CBDC_PM_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_postmeta_cache_version() . '|' . cbdc_postmeta_orphan_exclusion_sql());
 }
 
 function cbdc_postmeta_cache_id($suffix)
@@ -612,7 +619,7 @@ function cbdc_postmeta_count_orphans($site_id, $search = '')
     cbdc_postmeta_switch($site_id);
 
     $count = (int) $wpdb->get_var(
-        'SELECT COUNT(*) FROM ' . $wpdb->postmeta . ' pm LEFT JOIN ' . $wpdb->posts . ' p ON p.ID = pm.post_id WHERE p.ID IS NULL' . cbdc_postmeta_search_clause($search)
+        'SELECT COUNT(*) FROM ' . $wpdb->postmeta . ' pm LEFT JOIN ' . $wpdb->posts . ' p ON p.ID = pm.post_id WHERE p.ID IS NULL' . cbdc_postmeta_orphan_exclusion_sql() . cbdc_postmeta_search_clause($search)
     );
 
     cbdc_postmeta_restore();
@@ -638,6 +645,7 @@ function cbdc_postmeta_fetch_orphan_page($site_id, $limit, $offset, $orderby, $o
         ' pm LEFT JOIN ' .
         $wpdb->posts .
         ' p ON p.ID = pm.post_id WHERE p.ID IS NULL' .
+        cbdc_postmeta_orphan_exclusion_sql() .
         cbdc_postmeta_search_clause($search) .
         ' ORDER BY ' .
         $orderby_sql .
@@ -671,7 +679,7 @@ function cbdc_postmeta_orphan_map_for_ids($site_id, array $meta_ids)
         $sql = $wpdb->prepare(
             'SELECT pm.meta_id FROM ' . $wpdb->postmeta . ' pm LEFT JOIN ' . $wpdb->posts . ' p ON p.ID = pm.post_id WHERE p.ID IS NULL AND pm.meta_id IN (' . $placeholders . ')',
             $chunk
-        );
+        ) . cbdc_postmeta_orphan_exclusion_sql();
 
         foreach ((array) $wpdb->get_col($sql) as $id) {
             $map[(int) $id] = true;
@@ -706,6 +714,7 @@ function cbdc_postmeta_get_orphaned_meta_ids($site_id, $search = '')
         ' pm LEFT JOIN ' .
         $wpdb->posts .
         ' p ON p.ID = pm.post_id WHERE p.ID IS NULL' .
+        cbdc_postmeta_orphan_exclusion_sql() .
         cbdc_postmeta_search_clause($search) .
         ' ORDER BY pm.meta_id ASC';
 
@@ -842,7 +851,7 @@ function cbdc_postmeta_count_enhanced($site_id)
 
     cbdc_postmeta_switch($site_id);
 
-    $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->postmeta . ' pm LEFT JOIN ' . $wpdb->posts . ' p ON p.ID = pm.post_id WHERE p.ID IS NULL'); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->postmeta . ' pm LEFT JOIN ' . $wpdb->posts . ' p ON p.ID = pm.post_id WHERE p.ID IS NULL' . cbdc_postmeta_orphan_exclusion_sql()); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
     foreach (array_chunk($meta_keys, max(1, (int) CBDC_PM_KEYS_CHUNK)) as $chunk) {
         $placeholders = implode(',', array_fill(0, count($chunk), '%s'));

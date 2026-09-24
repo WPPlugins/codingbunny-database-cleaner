@@ -13,6 +13,7 @@
     --cbdc-blue: #7dc4e4;
     --cbdc-orange: #f59e0b;
     --cbdc-wine: #121415;
+    --cbdc-woo-bg: #353f45;
     --cbdc-big-title: 23px;
     --cbdc-small-title: 18px;
     --cbdc-text: 13px;
@@ -215,6 +216,33 @@
     white-space: nowrap;
 }
 
+.cbdc-sidebar-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    margin: 0;
+    color: var(--cbdc-secondary);
+    font-size: var(--cbdc-small-text);
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.cbdc-sidebar-group--woo,
+.cbdc-sidebar-item--woo:not(.cbdc-sidebar-item--active) {
+    background: var(--cbdc-woo-bg);
+}
+
+.cbdc-sidebar-group-icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    color: var(--cbdc-secondary);
+}
+
 .cbdc-sidebar-badges {
     display: inline-flex;
     align-items: center;
@@ -247,6 +275,16 @@
     background: var(--cbdc-orange) !important;
     border: 1px solid var(--cbdc-orange) !important;
     color: var(--cbdc-white) !important;
+}
+
+.button-link-delete-sec {
+    background: var(--cbdc-white) !important;
+    border: 1px solid var(--cbdc-red) !important;
+    color: var(--cbdc-red) !important;
+}
+
+.button-link-delete-sec .dashicons {
+    color: var(--cbdc-red) !important;
 }
 
 .button-small {

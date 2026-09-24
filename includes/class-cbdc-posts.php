@@ -277,7 +277,46 @@ function cbdc_posts_cache_key()
 {
     $version = function_exists('cbdc_get_patterns_version') ? (string) cbdc_get_patterns_version() : '0';
 
-    return CBDC_POSTS_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_posts_cache_version());
+    return CBDC_POSTS_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_posts_cache_version() . '|' . implode(',', cbdc_posts_excluded_types()));
+}
+
+function cbdc_posts_excluded_types()
+{
+    $types = [];
+
+    foreach ((array) apply_filters('cbdc_posts_excluded_post_types', []) as $type) {
+        $type = sanitize_key((string) $type);
+
+        if ('' !== $type && 'revision' !== $type && 'attachment' !== $type) {
+            $types[] = $type;
+        }
+    }
+
+    $types = array_values(array_unique($types));
+    sort($types);
+
+    return $types;
+}
+
+function cbdc_posts_type_exclusion($column = 'p.post_type')
+{
+    $types = cbdc_posts_excluded_types();
+
+    if (empty($types)) {
+        return ['sql' => '', 'params' => []];
+    }
+
+    global $wpdb;
+
+    $column = (string) $column;
+    $dot = strrpos($column, '.');
+    $owner = false === $dot ? $wpdb->posts : substr($column, 0, $dot);
+    $placeholders = implode(', ', array_fill(0, count($types), '%s'));
+
+    return [
+        'sql' => '( ' . $column . ' NOT IN ( ' . $placeholders . ' ) AND NOT ( ' . $column . ' = \'revision\' AND EXISTS ( SELECT 1 FROM ' . $wpdb->posts . ' cbdc_rp WHERE cbdc_rp.ID = ' . $owner . '.post_parent AND cbdc_rp.post_type IN ( ' . $placeholders . ' ) ) ) )',
+        'params' => array_merge($types, $types),
+    ];
 }
 
 function cbdc_posts_cache_id($suffix)
@@ -449,6 +488,13 @@ function cbdc_posts_where($filter, $search = '')
     $parts = [];
     $params = [];
 
+    $exclusion = cbdc_posts_type_exclusion('p.post_type');
+
+    if ('' !== $exclusion['sql']) {
+        $parts[] = $exclusion['sql'];
+        $params = array_merge($params, $exclusion['params']);
+    }
+
     $clause = cbdc_posts_filter_clause($filter);
 
     if ('' !== $clause['sql']) {
@@ -471,10 +517,19 @@ function cbdc_posts_where($filter, $search = '')
 
 function cbdc_posts_deletable_clause()
 {
-    return [
+    $clause = [
         'sql' => '( p.post_type = %s OR ( p.post_status = %s AND p.post_type NOT IN ( %s, %s ) ) OR p.post_status = %s )',
         'params' => ['revision', 'auto-draft', 'revision', 'attachment', 'trash'],
     ];
+
+    $exclusion = cbdc_posts_type_exclusion('p.post_type');
+
+    if ('' !== $exclusion['sql']) {
+        $clause['sql'] .= ' AND ' . $exclusion['sql'];
+        $clause['params'] = array_merge($clause['params'], $exclusion['params']);
+    }
+
+    return $clause;
 }
 
 function cbdc_posts_site_matrix($site_id)
@@ -492,19 +547,29 @@ function cbdc_posts_site_matrix($site_id)
 
     $switched = cbdc_posts_switch($site_id);
 
+    $exclusion = cbdc_posts_type_exclusion('p.post_type');
+    $matrix_sql = '' === $exclusion['sql']
+        ? 'SELECT post_type, post_status, COUNT(*) AS n FROM ' . $wpdb->posts . ' GROUP BY post_type, post_status'
+        : 'SELECT p.post_type, p.post_status, COUNT(*) AS n FROM ' . $wpdb->posts . ' p WHERE ' . $exclusion['sql'] . ' GROUP BY p.post_type, p.post_status';
+
     $rows = $wpdb->get_results(
-        'SELECT post_type, post_status, COUNT(*) AS n FROM ' . $wpdb->posts . ' GROUP BY post_type, post_status', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        empty($exclusion['params']) ? $matrix_sql : $wpdb->prepare($matrix_sql, $exclusion['params']), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         ARRAY_A
-    );
+    ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
     cbdc_posts_restore($switched);
 
     $counts = ['all' => 0, 'trash' => 0, 'revision' => 0, 'auto_draft' => 0];
+    $excluded = cbdc_posts_excluded_types();
 
     foreach ((array) $rows as $row) {
         $type = isset($row['post_type']) ? (string) $row['post_type'] : '';
         $status = isset($row['post_status']) ? (string) $row['post_status'] : '';
         $n = isset($row['n']) ? (int) $row['n'] : 0;
+
+        if (in_array($type, $excluded, true)) {
+            continue;
+        }
 
         $counts['all'] += $n;
 
@@ -545,7 +610,9 @@ function cbdc_posts_site_bytes($site_id)
 
     $switched = cbdc_posts_switch($site_id);
 
-    $bytes = (int) $wpdb->get_var('SELECT SUM(LENGTH(post_content)) FROM ' . $wpdb->posts); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $exclusion = cbdc_posts_type_exclusion('post_type');
+    $sql = 'SELECT SUM(LENGTH(post_content)) FROM ' . $wpdb->posts . ('' === $exclusion['sql'] ? '' : ' WHERE ' . $exclusion['sql']);
+    $bytes = (int) $wpdb->get_var(empty($exclusion['params']) ? $sql : $wpdb->prepare($sql, $exclusion['params'])); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
     cbdc_posts_restore($switched);
 
@@ -776,7 +843,15 @@ function cbdc_get_posts_page(array $args = [])
 
 function cbdc_posts_cleanable_where()
 {
-    return ' WHERE post_type = %s OR ( post_status = %s AND post_type NOT IN ( %s, %s ) ) OR post_status = %s';
+    $exclusion = cbdc_posts_type_exclusion('post_type');
+    $where = ' WHERE ( post_type = %s OR ( post_status = %s AND post_type NOT IN ( %s, %s ) ) OR post_status = %s )';
+
+    return '' === $exclusion['sql'] ? $where : $where . ' AND ' . $exclusion['sql'];
+}
+
+function cbdc_posts_cleanable_params()
+{
+    return array_merge(['revision', 'auto-draft', 'revision', 'attachment', 'trash'], cbdc_posts_type_exclusion('post_type')['params']);
 }
 
 function cbdc_posts_count_cleanable_site($site_id)
@@ -793,7 +868,7 @@ function cbdc_posts_count_cleanable_site($site_id)
 
     $switched = cbdc_posts_switch($site_id);
 
-    $params = ['revision', 'auto-draft', 'revision', 'attachment', 'trash'];
+    $params = cbdc_posts_cleanable_params();
     $where = cbdc_posts_cleanable_where();
 
     $count = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->posts . $where, $params)); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -1070,14 +1145,26 @@ function cbdc_posts_cleanup_clause($type)
 {
     switch ((string) $type) {
         case 'revision':
-            return ['sql' => 'post_type = %s', 'params' => ['revision'], 'revision' => true];
+            $clause = ['sql' => 'post_type = %s', 'params' => ['revision'], 'revision' => true];
+            break;
         case 'auto-draft':
-            return ['sql' => 'post_status = %s AND post_type NOT IN ( %s, %s )', 'params' => ['auto-draft', 'revision', 'attachment'], 'revision' => false];
+            $clause = ['sql' => 'post_status = %s AND post_type NOT IN ( %s, %s )', 'params' => ['auto-draft', 'revision', 'attachment'], 'revision' => false];
+            break;
         case 'trash':
-            return ['sql' => 'post_status = %s', 'params' => ['trash'], 'revision' => false];
+            $clause = ['sql' => 'post_status = %s', 'params' => ['trash'], 'revision' => false];
+            break;
         default:
             return [];
     }
+
+    $exclusion = cbdc_posts_type_exclusion('post_type');
+
+    if ('' !== $exclusion['sql']) {
+        $clause['sql'] .= ' AND ' . $exclusion['sql'];
+        $clause['params'] = array_merge($clause['params'], $exclusion['params']);
+    }
+
+    return $clause;
 }
 
 function cbdc_delete_posts_by_cleanup_type($type, $site_id_filter = 'all')

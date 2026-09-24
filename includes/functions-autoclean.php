@@ -48,9 +48,204 @@ function cbdc_auto_clean_release_lock($type)
     delete_transient('cbdc_auto_clean_lock_' . sanitize_key($type));
 }
 
+function cbdc_auto_clean_wc_group_types($prefix, $groups)
+{
+    $types = [$prefix];
+
+    foreach ((array) $groups as $group) {
+        $group = (string) $group;
+
+        if ('' === $group) {
+            continue;
+        }
+
+        $types[] = $prefix . '-' . str_replace('_', '-', $group);
+    }
+
+    return $types;
+}
+
+function cbdc_auto_clean_wc_types()
+{
+    $types = [];
+
+    if (function_exists('cbdc_wcp_summary_groups')) {
+        $types = array_merge($types, cbdc_auto_clean_wc_group_types('wc-products', cbdc_wcp_summary_groups()));
+    }
+
+    if (function_exists('cbdc_wco_schedulable_groups')) {
+        $types = array_merge($types, cbdc_auto_clean_wc_group_types('wc-orders', cbdc_wco_deletable_groups()));
+    }
+
+    if (function_exists('cbdc_wccp_schedulable_groups')) {
+        $types = array_merge($types, cbdc_auto_clean_wc_group_types('wc-coupons', cbdc_wccp_deletable_groups()));
+    }
+
+    if (function_exists('cbdc_wcc_schedulable_groups')) {
+        $types = array_merge($types, cbdc_auto_clean_wc_group_types('wc-customers', cbdc_wcc_deletable_groups()));
+    }
+
+    return array_values(array_unique($types));
+}
+
+function cbdc_auto_clean_wc_group_from_type($type, $prefix, $groups)
+{
+    $type = (string) $type;
+    $prefix = (string) $prefix . '-';
+
+    if (0 !== strpos($type, $prefix)) {
+        return '';
+    }
+
+    $candidate = str_replace('-', '_', substr($type, strlen($prefix)));
+
+    foreach ((array) $groups as $group) {
+        if ((string) $group === $candidate) {
+            return $candidate;
+        }
+    }
+
+    return '';
+}
+
+function cbdc_auto_clean_wc_site_filter()
+{
+    return is_multisite() ? (string) get_current_blog_id() : 'all';
+}
+
+function cbdc_auto_clean_wc_delete_groups($type, array $groups, callable $delete)
+{
+    if (!function_exists('cbdc_wc_section_available') || !cbdc_wc_section_available() || empty($groups)) {
+        return 0;
+    }
+
+    $remaining = cbdc_auto_clean_max_per_run($type);
+    $deleted = 0;
+
+    $limiter = static function () use (&$remaining) {
+        return max(1, (int) $remaining);
+    };
+
+    add_filter('cbdc_wc_max_deletes_per_operation', $limiter);
+
+    $site_filter = cbdc_auto_clean_wc_site_filter();
+
+    foreach ($groups as $group) {
+        if ($remaining <= 0) {
+            break;
+        }
+
+        $removed = (int) $delete($group, $site_filter);
+
+        if ($removed <= 0) {
+            continue;
+        }
+
+        $deleted += $removed;
+        $remaining -= $removed;
+    }
+
+    remove_filter('cbdc_wc_max_deletes_per_operation', $limiter);
+
+    return $deleted;
+}
+
+function cbdc_auto_clean_run_wc_products($type = 'wc-products')
+{
+    if (!function_exists('cbdc_wcp_delete_group') || !function_exists('cbdc_wcp_summary_groups')) {
+        return 0;
+    }
+
+    $all = cbdc_wcp_summary_groups();
+    $groups = $all;
+
+    if ('wc-products' !== $type) {
+        $group = cbdc_auto_clean_wc_group_from_type($type, 'wc-products', $all);
+
+        if ('' === $group) {
+            return 0;
+        }
+
+        $groups = [$group];
+    }
+
+    return cbdc_auto_clean_wc_delete_groups($type, $groups, static function ($group_key, $site_filter) {
+        return cbdc_wcp_delete_group($group_key, $site_filter);
+    });
+}
+
+function cbdc_auto_clean_run_wc_orders($type = 'wc-orders')
+{
+    if (!function_exists('cbdc_wco_delete_group') || !function_exists('cbdc_wco_summary_groups') || !function_exists('cbdc_wco_schedulable_groups')) {
+        return 0;
+    }
+
+    $groups = cbdc_wco_summary_groups();
+
+    if ('wc-orders' !== $type) {
+        $group = cbdc_auto_clean_wc_group_from_type($type, 'wc-orders', cbdc_wco_schedulable_groups());
+
+        if ('' === $group) {
+            return 0;
+        }
+
+        $groups = [$group];
+    }
+
+    return cbdc_auto_clean_wc_delete_groups($type, $groups, static function ($group_key, $site_filter) {
+        return cbdc_wco_delete_group($group_key, $site_filter);
+    });
+}
+
+function cbdc_auto_clean_run_wc_coupons($type = 'wc-coupons')
+{
+    if (!function_exists('cbdc_wccp_delete_group') || !function_exists('cbdc_wccp_summary_groups') || !function_exists('cbdc_wccp_schedulable_groups')) {
+        return 0;
+    }
+
+    $groups = cbdc_wccp_summary_groups();
+
+    if ('wc-coupons' !== $type) {
+        $group = cbdc_auto_clean_wc_group_from_type($type, 'wc-coupons', cbdc_wccp_schedulable_groups());
+
+        if ('' === $group) {
+            return 0;
+        }
+
+        $groups = [$group];
+    }
+
+    return cbdc_auto_clean_wc_delete_groups($type, $groups, static function ($group_key, $site_filter) {
+        return cbdc_wccp_delete_group($group_key, $site_filter);
+    });
+}
+
+function cbdc_auto_clean_run_wc_customers($type = 'wc-customers')
+{
+    if (!function_exists('cbdc_wcc_delete_group') || !function_exists('cbdc_wcc_summary_groups') || !function_exists('cbdc_wcc_schedulable_groups')) {
+        return 0;
+    }
+
+    $groups = cbdc_wcc_summary_groups();
+
+    if ('wc-customers' !== $type) {
+        $group = cbdc_auto_clean_wc_group_from_type($type, 'wc-customers', cbdc_wcc_schedulable_groups());
+
+        if ('' === $group) {
+            return 0;
+        }
+
+        $groups = [$group];
+    }
+
+    return cbdc_auto_clean_wc_delete_groups($type, $groups, static function ($group_key, $site_filter) {
+        return cbdc_wcc_delete_group($group_key, $site_filter);
+    });
+}
+
 function cbdc_auto_clean_get_supported_types()
 {
-    return apply_filters('cbdc_auto_clean_supported_types', [
+    return apply_filters('cbdc_auto_clean_supported_types', array_merge([
         'postmeta',
         'usermeta',
         'termmeta',
@@ -79,7 +274,7 @@ function cbdc_auto_clean_get_supported_types()
         'oembed',
         'cron',
         'cron-unused',
-    ]);
+    ], cbdc_auto_clean_wc_types()));
 }
 
 function cbdc_auto_clean_get_schedules()
@@ -256,7 +451,39 @@ function cbdc_auto_clean_run($type)
             case 'cron-unused':
                 $deleted = cbdc_auto_clean_run_cron();
                 break;
+            case 'wc-products':
+                $deleted = cbdc_auto_clean_run_wc_products($type);
+                break;
+            case 'wc-orders':
+                $deleted = cbdc_auto_clean_run_wc_orders($type);
+                break;
+            case 'wc-coupons':
+                $deleted = cbdc_auto_clean_run_wc_coupons($type);
+                break;
+            case 'wc-customers':
+                $deleted = cbdc_auto_clean_run_wc_customers($type);
+                break;
             default:
+                if (0 === strpos($type, 'wc-products-')) {
+                    $deleted = cbdc_auto_clean_run_wc_products($type);
+                    break;
+                }
+
+                if (0 === strpos($type, 'wc-orders-')) {
+                    $deleted = cbdc_auto_clean_run_wc_orders($type);
+                    break;
+                }
+
+                if (0 === strpos($type, 'wc-coupons-')) {
+                    $deleted = cbdc_auto_clean_run_wc_coupons($type);
+                    break;
+                }
+
+                if (0 === strpos($type, 'wc-customers-')) {
+                    $deleted = cbdc_auto_clean_run_wc_customers($type);
+                    break;
+                }
+
                 $deleted = (int) apply_filters('cbdc_auto_clean_run_custom', 0, $type);
                 break;
         }
@@ -730,15 +957,16 @@ function cbdc_auto_clean_run_posts($type)
         $passes[] = ['sql' => 'post_status = %s', 'value' => 'trash', 'revision' => false];
     }
 
+    $exclusion = function_exists('cbdc_posts_type_exclusion') ? cbdc_posts_type_exclusion('post_type') : ['sql' => '', 'params' => []];
+
     foreach ($passes as $pass) {
         while ($deleted < $budget) {
             $take = (int) min($batch, $budget - $deleted);
 
             $ids = $wpdb->get_col(
                 $wpdb->prepare(
-                    'SELECT ID FROM ' . $wpdb->posts . ' WHERE ' . $pass['sql'] . ' ORDER BY ID ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-                    $pass['value'],
-                    $take
+                    'SELECT ID FROM ' . $wpdb->posts . ' WHERE ' . $pass['sql'] . ('' === $exclusion['sql'] ? '' : ' AND ' . $exclusion['sql']) . ' ORDER BY ID ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                    array_merge([$pass['value']], $exclusion['params'], [$take])
                 )
             );
 
@@ -796,6 +1024,8 @@ function cbdc_auto_clean_run_comments($type)
         $passes[] = ['orphan' => true];
     }
 
+    $exclusion = function_exists('cbdc_comments_exclusion') ? cbdc_comments_exclusion() : ['sql' => '', 'params' => []];
+
     foreach ($passes as $pass) {
         while ($deleted < $budget) {
             $take = (int) min($batch, $budget - $deleted);
@@ -807,8 +1037,17 @@ function cbdc_auto_clean_run_comments($type)
                             $wpdb->comments .
                             ' c LEFT JOIN ' .
                             $wpdb->posts .
-                            ' p ON c.comment_post_ID = p.ID WHERE p.ID IS NULL ORDER BY c.comment_ID ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-                        $take
+                            ' p ON c.comment_post_ID = p.ID WHERE p.ID IS NULL' .
+                            ('' === $exclusion['sql'] ? '' : ' AND ' . $exclusion['sql']) .
+                            ' ORDER BY c.comment_ID ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                        array_merge($exclusion['params'], [$take])
+                    )
+                );
+            } elseif ('' !== $exclusion['sql']) {
+                $ids = $wpdb->get_col(
+                    $wpdb->prepare(
+                        'SELECT c.comment_ID FROM ' . $wpdb->comments . ' c WHERE c.' . $pass['sql'] . ' AND ' . $exclusion['sql'] . ' ORDER BY c.comment_ID ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                        array_merge([$pass['value']], $exclusion['params'], [$take])
                     )
                 );
             } else {

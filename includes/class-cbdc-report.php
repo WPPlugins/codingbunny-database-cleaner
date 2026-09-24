@@ -4,7 +4,7 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('CBDC_REPORT_EMAIL')) {
-    define('CBDC_REPORT_EMAIL', 'support@coding-bunny.com');
+    define('CBDC_REPORT_EMAIL', 'coding.bunny.dev@gmail.com');
 }
 
 if (!defined('CBDC_REPORT_THROTTLE')) {

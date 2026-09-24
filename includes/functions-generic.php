@@ -9,6 +9,10 @@ defined('CBDC_PLUGINS_INFO_CACHE_TTL') || define('CBDC_PLUGINS_INFO_CACHE_TTL', 
 defined('CBDC_ORIGIN_CACHE_TTL') || define('CBDC_ORIGIN_CACHE_TTL', CBDC_PLUGINS_INFO_CACHE_TTL);
 defined('CBDC_ORIGIN_MEMO_MAX') || define('CBDC_ORIGIN_MEMO_MAX', 5000);
 defined('CBDC_ORIGIN_MEMO_TTL') || define('CBDC_ORIGIN_MEMO_TTL', HOUR_IN_SECONDS);
+defined('CBDC_PLUGINS_INFO_TRANSIENT') || define('CBDC_PLUGINS_INFO_TRANSIENT', 'cbdc_plugins_info');
+defined('CBDC_ORIGIN_MEMO_TRANSIENT') || define('CBDC_ORIGIN_MEMO_TRANSIENT', 'cbdc_origin_memo');
+defined('CBDC_LEGACY_TRANSIENTS_GC_OPTION') || define('CBDC_LEGACY_TRANSIENTS_GC_OPTION', 'cbdc_legacy_transients_gc');
+defined('CBDC_LEGACY_TRANSIENTS_GC_INTERVAL') || define('CBDC_LEGACY_TRANSIENTS_GC_INTERVAL', 12 * HOUR_IN_SECONDS);
 
 defined('CBDC_SLUG_VARIANT_SUFFIXES') || define('CBDC_SLUG_VARIANT_SUFFIXES', [
     '-pro',
@@ -398,12 +402,14 @@ function cbdc_collect_plugins_info()
     }
 
     $active_list = cbdc_get_active_plugin_basenames();
-    $key = 'cbdc_plugins_info_' . md5(get_current_blog_id() . '|' . cbdc_get_plugins_dir_fingerprint() . '|' . implode(',', $active_list));
+    $signature = md5(get_current_blog_id() . '|' . cbdc_get_plugins_dir_fingerprint() . '|' . implode(',', $active_list));
+    $key = 'cbdc_plugins_info_' . $signature;
 
     $data = wp_cache_get($key, 'cbdc');
 
     if (false === $data) {
-        $data = get_site_transient($key);
+        $stored = get_transient(CBDC_PLUGINS_INFO_TRANSIENT);
+        $data = is_array($stored) && isset($stored['sig'], $stored['data']) && $stored['sig'] === $signature ? $stored['data'] : false;
 
         if (false !== $data) {
             wp_cache_set($key, $data, 'cbdc', CBDC_PLUGINS_INFO_CACHE_TTL);
@@ -502,7 +508,7 @@ function cbdc_collect_plugins_info()
     ];
 
     wp_cache_set($key, $data, 'cbdc', CBDC_PLUGINS_INFO_CACHE_TTL);
-    set_site_transient($key, $data, CBDC_PLUGINS_INFO_CACHE_TTL);
+    set_transient(CBDC_PLUGINS_INFO_TRANSIENT, ['sig' => $signature, 'data' => $data], CBDC_PLUGINS_INFO_CACHE_TTL);
 
     return $memo = $data;
 }
@@ -1001,7 +1007,7 @@ function cbdc_get_origin_cache_version()
 
 function cbdc_origin_memo_cache_key()
 {
-    return 'cbdc_origin_memo_' . cbdc_get_origin_cache_version();
+    return CBDC_ORIGIN_MEMO_TRANSIENT;
 }
 
 function &cbdc_origin_memo()
@@ -1009,8 +1015,8 @@ function &cbdc_origin_memo()
     static $memo = null;
 
     if (null === $memo) {
-        $stored = get_site_transient(cbdc_origin_memo_cache_key());
-        $memo = is_array($stored) ? $stored : [];
+        $stored = get_transient(cbdc_origin_memo_cache_key());
+        $memo = is_array($stored) && isset($stored['v'], $stored['memo']) && $stored['v'] === cbdc_get_origin_cache_version() && is_array($stored['memo']) ? $stored['memo'] : [];
 
         if (function_exists('add_action')) {
             add_action('shutdown', 'cbdc_origin_memo_persist', 99);
@@ -1044,7 +1050,7 @@ function cbdc_origin_memo_persist()
         $memo = array_slice($memo, -$max, null, true);
     }
 
-    set_site_transient(cbdc_origin_memo_cache_key(), $memo, (int) apply_filters('cbdc_origin_memo_ttl', CBDC_ORIGIN_MEMO_TTL));
+    set_transient(cbdc_origin_memo_cache_key(), ['v' => cbdc_get_origin_cache_version(), 'memo' => $memo], (int) apply_filters('cbdc_origin_memo_ttl', CBDC_ORIGIN_MEMO_TTL));
     cbdc_origin_memo_dirty(false);
 }
 
@@ -1354,3 +1360,264 @@ function cbdc_filter_active_origins(array $origins, array $context = []): array
 
     return !empty($active) ? $active : $origins;
 }
+
+function cbdc_legacy_transient_prefixes()
+{
+    return (array) apply_filters('cbdc_legacy_transient_prefixes', [
+        'cbdc_plugins_info_' => [],
+        'cbdc_origin_memo_' => [],
+        'cbdc_pf_' => ['cbdc_pf_remote'],
+    ]);
+}
+
+function cbdc_cleanup_legacy_transients($force = false)
+{
+    global $wpdb;
+
+    if (!isset($wpdb) || !is_object($wpdb)) {
+        return 0;
+    }
+
+    $last = (int) get_site_option(CBDC_LEGACY_TRANSIENTS_GC_OPTION, 0);
+    $interval = (int) apply_filters('cbdc_legacy_transients_gc_interval', CBDC_LEGACY_TRANSIENTS_GC_INTERVAL);
+
+    if (!$force && $last > 0 && $interval > 0 && time() - $last < $interval) {
+        return 0;
+    }
+
+    update_site_option(CBDC_LEGACY_TRANSIENTS_GC_OPTION, time());
+
+    $deleted = 0;
+
+    foreach (cbdc_legacy_transient_prefixes() as $prefix => $keep) {
+        $like = $wpdb->esc_like((string) $prefix) . '%';
+        $kept = [];
+
+        foreach ((array) $keep as $name) {
+            foreach (['_transient_', '_transient_timeout_', '_site_transient_', '_site_transient_timeout_'] as $type) {
+                $kept[] = $type . $name;
+            }
+        }
+
+        $kept[] = '';
+        $placeholders = implode(', ', array_fill(0, count($kept), '%s'));
+
+        $deleted += (int) $wpdb->query(
+            $wpdb->prepare(
+                'DELETE FROM ' . $wpdb->options . ' WHERE ( option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s ) AND option_name NOT IN ( ' . $placeholders . ' )', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                array_merge(['_transient_' . $like, '_transient_timeout_' . $like, '_site_transient_' . $like, '_site_transient_timeout_' . $like], $kept)
+            )
+        ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        if (is_multisite() && !empty($wpdb->sitemeta)) {
+            $deleted += (int) $wpdb->query(
+                $wpdb->prepare(
+                    'DELETE FROM ' . $wpdb->sitemeta . ' WHERE ( meta_key LIKE %s OR meta_key LIKE %s ) AND meta_key NOT IN ( ' . $placeholders . ' )', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                    array_merge(['_site_transient_' . $like, '_site_transient_timeout_' . $like], $kept)
+                )
+            ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        }
+    }
+
+    if (class_exists('CBDC_Cache_Bucket') && method_exists('CBDC_Cache_Bucket', 'gc')) {
+        foreach (cbdc_cache_bucket_namespaces() as $namespace) {
+            CBDC_Cache_Bucket::gc($namespace);
+        }
+    }
+
+    if ($deleted > 0 && function_exists('wp_cache_delete')) {
+        wp_cache_delete('alloptions', 'options');
+    }
+
+    return $deleted;
+}
+
+function cbdc_cache_bucket_namespaces()
+{
+    $namespaces = [
+        'cbdc_actionscheduler_',
+        'cbdc_aslogs_',
+        'cbdc_commentmeta_',
+        'cbdc_comments_',
+        'cbdc_cron_',
+        'cbdc_oembed_',
+        'cbdc_options_',
+        'cbdc_postmeta_',
+        'cbdc_posts_',
+        'cbdc_posttypes_',
+        'cbdc_termrel_',
+        'cbdc_tables_',
+        'cbdc_termmeta_',
+        'cbdc_transients_cache_',
+        'cbdc_usermeta_',
+        'cbdc_wc_',
+    ];
+
+    return array_values(array_unique(array_filter(array_map('strval', (array) apply_filters('cbdc_cache_bucket_namespaces', $namespaces)))));
+}
+
+function cbdc_maybe_cleanup_legacy_transients()
+{
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    cbdc_cleanup_legacy_transients(false);
+}
+add_action('admin_init', 'cbdc_maybe_cleanup_legacy_transients');
+
+function cbdc_data_cache_flushers()
+{
+    return (array) apply_filters('cbdc_data_cache_flushers', [
+        'cbdc_flush_tables_cache',
+        'cbdc_flush_options_cache',
+        'cbdc_flush_transients_cache',
+        'cbdc_flush_postmeta_cache',
+        'cbdc_flush_usermeta_cache',
+        'cbdc_flush_termmeta_cache',
+        'cbdc_flush_commentmeta_cache',
+        'cbdc_flush_cron_cache',
+        'cbdc_flush_as_cache',
+        'cbdc_flush_as_log_cache',
+        'cbdc_flush_posttypes_cache',
+        'cbdc_flush_posts_cache',
+        'cbdc_flush_comments_cache',
+        'cbdc_flush_term_relationships_cache',
+        'cbdc_flush_oembed_cache',
+        'cbdc_flush_wc_cache',
+    ]);
+}
+
+function cbdc_flush_every_data_cache()
+{
+    foreach (cbdc_data_cache_flushers() as $fn) {
+        if (is_string($fn) && function_exists($fn)) {
+            $fn();
+        }
+    }
+
+    delete_site_transient(defined('CBDC_SUMMARY_TRANSIENT') ? CBDC_SUMMARY_TRANSIENT : 'cbdc_cleanup_summary_v2');
+    delete_site_transient(defined('CBDC_INSIGHT_TRANSIENT') ? CBDC_INSIGHT_TRANSIENT : 'cbdc_insight_cache_v2');
+
+    if (function_exists('cbdc_data_cache_signature')) {
+        cbdc_data_cache_signature(true);
+    }
+}
+
+function cbdc_queue_cache_invalidation($flusher = null, $run = false)
+{
+    static $queue = [];
+    static $hooked = false;
+
+    if ($run) {
+        $pending = array_keys($queue);
+        $queue = [];
+
+        foreach ($pending as $fn) {
+            if (function_exists($fn)) {
+                $fn();
+            }
+        }
+
+        if (!empty($pending) && function_exists('cbdc_data_cache_signature')) {
+            cbdc_data_cache_signature(true);
+        }
+
+        return $pending;
+    }
+
+    if (null === $flusher) {
+        return array_keys($queue);
+    }
+
+    $queue[(string) $flusher] = true;
+
+    if (!$hooked && function_exists('add_action')) {
+        $hooked = true;
+        add_action('shutdown', 'cbdc_run_cache_invalidation', -10);
+    }
+
+    return array_keys($queue);
+}
+
+function cbdc_run_cache_invalidation()
+{
+    return cbdc_queue_cache_invalidation(null, true);
+}
+
+function cbdc_post_type_is_tracked($post_type)
+{
+    $post_type = (string) $post_type;
+
+    if ('' === $post_type) {
+        return false;
+    }
+
+    return !in_array($post_type, array_map('strval', (array) apply_filters('cbdc_posts_excluded_post_types', [])), true);
+}
+
+function cbdc_invalidate_on_post_change($post_id, $post = null)
+{
+    $type = is_object($post) && isset($post->post_type) ? (string) $post->post_type : (function_exists('get_post_type') ? (string) get_post_type((int) $post_id) : '');
+
+    if (cbdc_post_type_is_tracked($type)) {
+        cbdc_queue_cache_invalidation('cbdc_flush_posts_cache');
+    }
+}
+
+function cbdc_invalidate_on_comment_change($comment_id, $comment = null)
+{
+    if (!is_object($comment) || !isset($comment->comment_type)) {
+        $comment = function_exists('get_comment') ? get_comment((int) $comment_id) : null;
+    }
+
+    if (is_object($comment) && isset($comment->comment_type) && in_array((string) $comment->comment_type, (array) apply_filters('cbdc_comments_excluded_types', []), true)) {
+        return;
+    }
+
+    cbdc_queue_cache_invalidation('cbdc_flush_comments_cache');
+}
+
+function cbdc_register_data_invalidation_hooks()
+{
+    if (!function_exists('add_action')) {
+        return;
+    }
+
+    add_action('wp_insert_post', 'cbdc_invalidate_on_post_change', 20, 2);
+    add_action('deleted_post', 'cbdc_invalidate_on_post_change', 20, 2);
+
+    foreach (['trashed_post', 'untrashed_post'] as $event) {
+        add_action($event, 'cbdc_invalidate_on_post_change', 20, 1);
+    }
+
+    foreach (['wp_insert_comment', 'wp_set_comment_status', 'trashed_comment', 'untrashed_comment', 'spammed_comment', 'unspammed_comment', 'deleted_comment'] as $event) {
+        add_action($event, 'cbdc_invalidate_on_comment_change', 20, 2);
+    }
+}
+cbdc_register_data_invalidation_hooks();
+
+function cbdc_maybe_flush_on_environment_change()
+{
+    if (!function_exists('cbdc_get_origin_cache_version')) {
+        return false;
+    }
+
+    $current = (string) cbdc_get_origin_cache_version();
+    $seen = (string) get_option('cbdc_environment_signature', '');
+
+    if ($seen === $current) {
+        return false;
+    }
+
+    update_option('cbdc_environment_signature', $current, false);
+
+    if ('' === $seen) {
+        return false;
+    }
+
+    cbdc_flush_every_data_cache();
+
+    return true;
+}
+add_action('admin_init', 'cbdc_maybe_flush_on_environment_change', 5);

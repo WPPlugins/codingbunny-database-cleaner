@@ -2,11 +2,10 @@
 /**
  * Plugin Name: CodingBunny Database Cleaner
  * Description: User-friendly tool to inspect, clean and optimize your WordPress database.
- * Version:     1.4.7
+ * Version:     1.5.0
  * Requires at least: 6.2
  * Requires PHP: 8.2
  * Author:      CodingBunny
- * Author URI:  https://coding-bunny.com
  * Text Domain: codingbunny-database-cleaner
  * Domain Path: /languages
  * License: GPLv2 or later
@@ -21,7 +20,7 @@ define('CBDC_PLUGIN_FILE', __FILE__);
 define('CBDC_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('CBDC_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('CBDC_PLUGIN_BASENAME', plugin_basename(__FILE__));
-define('CBDC_PLUGIN_VERSION', '1.4.7');
+define('CBDC_PLUGIN_VERSION', '1.5.0');
 define('CBDC_MIN_PHP', '8.2');
 define('CBDC_MIN_WP', '6.2');
 
@@ -30,6 +29,7 @@ function cbdc_get_include_files(): array
     return [
         'includes/functions-generic.php',
         'includes/functions-autoclean.php',
+        'includes/functions-woocommerce.php',
         'includes/class-cbdc-helpers.php',
         'includes/class-cbdc-info.php',
         'includes/class-cbdc-tables.php',
@@ -53,6 +53,10 @@ function cbdc_get_include_files(): array
         'includes/value-preview-modal-table.php',
         'includes/class-cbdc-report.php',
         'includes/class-cbdc-prefix-finder.php',
+        'includes/class-cbdc-wc-products.php',
+        'includes/class-cbdc-wc-orders.php',
+        'includes/class-cbdc-wc-coupons.php',
+        'includes/class-cbdc-wc-customers.php',
         'includes/class-cbdc-admin.php',
     ];
 }
@@ -148,6 +152,13 @@ function cbdc_purge_plugin_caches(): void
 
     delete_transient('cbdc_dbsize_single');
     delete_transient('cbdc_db_server_info');
+    delete_transient('cbdc_plugins_info');
+    delete_transient('cbdc_origin_memo');
+    delete_site_transient('cbdc_pf_remote');
+
+    if (function_exists('cbdc_cleanup_legacy_transients')) {
+        cbdc_cleanup_legacy_transients(true);
+    }
 }
 
 function cbdc_on_deactivation(): void

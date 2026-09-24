@@ -15,7 +15,6 @@ defined('CBDC_TR_PER_PAGE_DEFAULT') || define('CBDC_TR_PER_PAGE_DEFAULT', 50);
 defined('CBDC_ENABLE_DB_OPERATIONS_LOG') || define('CBDC_ENABLE_DB_OPERATIONS_LOG', false);
 
 if (!class_exists('CBDC_Cache_Bucket')) {
-
     final class CBDC_Cache_Bucket
     {
         const MAX_ENTRIES = 250;
@@ -284,7 +283,55 @@ function cbdc_transients_bump_cache_version()
 function cbdc_transients_cache_key()
 {
     $version = function_exists('cbdc_get_patterns_version') ? (string) cbdc_get_patterns_version() : '0';
-    return CBDC_TR_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_transients_cache_version() . '|' . (int) get_current_blog_id());
+    return CBDC_TR_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_transients_cache_version() . '|' . (int) get_current_blog_id() . '|' . implode(',', cbdc_transients_excluded_prefixes()));
+}
+
+function cbdc_transients_excluded_prefixes()
+{
+    $prefixes = [];
+
+    foreach ((array) apply_filters('cbdc_transients_excluded_prefixes', []) as $prefix) {
+        $prefix = (string) $prefix;
+
+        if ('' !== $prefix) {
+            $prefixes[] = $prefix;
+        }
+    }
+
+    $prefixes = array_values(array_unique($prefixes));
+    sort($prefixes);
+
+    return $prefixes;
+}
+
+function cbdc_transients_is_excluded($name)
+{
+    $name = (string) $name;
+
+    foreach (cbdc_transients_excluded_prefixes() as $prefix) {
+        if (0 === strpos($name, $prefix)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function cbdc_transients_exclusion_sql($column, array $option_prefixes)
+{
+    global $wpdb;
+
+    $parts = [];
+    $params = [];
+
+    foreach (cbdc_transients_excluded_prefixes() as $prefix) {
+        foreach ($option_prefixes as $option_prefix) {
+            $parts[] = $column . ' NOT LIKE %s';
+            $params[] = $wpdb->esc_like($option_prefix . $prefix) . '%';
+        }
+    }
+
+    return ['sql' => empty($parts) ? '' : ' AND ' . implode(' AND ', $parts), 'params' => $params];
 }
 
 function cbdc_transients_cache_id($suffix)
@@ -536,6 +583,11 @@ function cbdc_transients_build_site_rows($site_id)
         }
 
         $split = cbdc_transients_split_name($option_name);
+
+        if (cbdc_transients_is_excluded($split['name'])) {
+            continue;
+        }
+
         $lookup = $split['type'] . '|' . $split['name'];
         $oc = cbdc_transients_resolve_origin($split['name']);
         $preview = isset($row['value_preview']) ? (string) $row['value_preview'] : '';
@@ -793,6 +845,11 @@ function cbdc_delete_transients_by_name($items)
             continue;
         }
 
+        if (cbdc_transients_is_excluded($name)) {
+            cbdc_transients_state('skipped', (int) cbdc_transients_state('skipped') + 1);
+            continue;
+        }
+
         $site = isset($item['site_id']) ? cbdc_transients_resolve_site_id($item['site_id']) : (int) get_current_blog_id();
 
         if ($site <= 0) {
@@ -862,6 +919,7 @@ function cbdc_transients_collect_expired_from_options($limit)
     global $wpdb;
 
     $like = cbdc_transient_like_patterns();
+    $exclusion = cbdc_transients_exclusion_sql('option_name', ['_transient_timeout_', '_site_transient_timeout_']);
 
     $keys = $wpdb->get_col(
         $wpdb->prepare(
@@ -869,13 +927,11 @@ function cbdc_transients_collect_expired_from_options($limit)
                 $wpdb->options .
                 ' WHERE ( option_name LIKE %s OR option_name LIKE %s )
 			   AND option_value > 0
-			   AND option_value < %d
-			 ORDER BY option_id ASC
+			   AND option_value < %d' .
+                $exclusion['sql'] .
+                ' ORDER BY option_id ASC
 			 LIMIT %d',
-            $like['transient_timeout'],
-            $like['site_transient_timeout'],
-            time(),
-            max(1, (int) $limit)
+            array_merge([$like['transient_timeout'], $like['site_transient_timeout'], time()], $exclusion['params'], [max(1, (int) $limit)])
         )
     );
 

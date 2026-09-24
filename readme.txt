@@ -4,7 +4,7 @@ Tags: database, clean, optimize, performance, schedule
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.1
-Stable tag: 1.4.7
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Keep your WordPress database fast and clean by removing orphaned data left behin
 
 == Description ==
 
-CodingBunny Database Cleaner is a WordPress plugin that helps you analyze, filter, and safely remove unnecessary data from your database. It can identify orphaned options, leftover post meta, unused comments, transients, and other types of residual data, giving you a clear overview of what is stored in your database and allowing you to clean it when needed.
+CodingBunny Database Cleaner is a WordPress plugin that helps you analyze, filter, and safely remove unnecessary data from your database. It can identify orphaned options, leftover post meta, unused comments, transients, and other types of residual data, giving you a clear overview of what is stored in your database and allowing you to clean it when needed. On WooCommerce stores it also covers the data the shop leaves behind: products, orders, coupons, and customers.
 
 The plugin attempts to detect the likely origin of database entries — such as plugin, theme, or WordPress core — so you can review data with additional context before performing any deletion.
 
@@ -84,6 +84,17 @@ The plugin attempts to detect the likely origin of database entries — such as 
 * Remove oEmbed caches (all or expired only)
 * Scheduled cleanup support
 
+**WooCommerce**
+* A dedicated section that appears only on stores, with one tab for products, orders, coupons, and customers
+* Products: trashed products, auto drafts, revisions, orphaned variations, unused attributes, orphaned product terms and product meta, and products with missing data
+* Orders: pending, abandoned, failed, canceled, and trashed orders, orphaned items, item meta, addresses, and operational data, plus orders whose customer no longer exists, which can be turned into guest orders
+* Coupons: expired, unused, and trashed coupons
+* Customers: customers with no orders, orphaned customer meta and analytics, inactive customers, and expired customer sessions
+* Real orders, products, and customer accounts are only listed for review and are never deleted automatically
+* Every WooCommerce entry is counted in one tab only, so nothing is reported twice
+* The section keeps working after WooCommerce is uninstalled, so the data it left behind can still be removed
+* Scheduled cleanup support, per tab or per single group
+
 **Full Database Cleanup**
 * Run a complete database cleanup in a single operation
 * Works within a time budget, so it can be run again to continue on very large databases
@@ -98,6 +109,7 @@ The plugin attempts to detect the likely origin of database entries — such as 
 * Paginated results for large datasets
 * Preview the stored value of options, meta keys, transients, and scheduled actions before deleting them
 * Safety confirmations and nonce protection for all actions
+* Counts refresh automatically when the database changes, when a plugin or theme is activated or removed, and after every cleanup
 * Option to contribute detection corrections
 
 == Learn More ==
@@ -154,10 +166,29 @@ Yes. Counting, filtering, and sorting are performed by the database itself rathe
 = Does the plugin send any data anywhere? =
 Only inside the Prefix Scanner, and only when you start a scan. The scanner can query the WordPress.org directory, and it can optionally use an external code search service that is disabled until you enable it yourself. In both cases the only thing sent is the prefix you typed. See the "External services" section below for the full details.
 
+= Does it work with WooCommerce? =
+Yes. When a store is detected the plugin adds a WooCommerce section with four tabs — Products, Orders, Coupons, and Customers — that cover the data WooCommerce leaves behind. Orders are deleted through WooCommerce itself, so items, notes, and analytics go with them. Real orders, products, and customer accounts are never removed automatically: they are listed for you to review. If WooCommerce is uninstalled and its data stays in the database, the section remains available so you can remove the leftovers.
+
 = What are the system requirements? =
 PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these requirements the plugin will not load and will tell you why, leaving the rest of your site untouched.
 
 == Changelog ==
+
+= 1.5.0 – 09/24/2026 =
+* New: WooCommerce section with four dedicated tabs — Products, Orders, Coupons, and Customers
+* New: Products tab — trashed products, auto drafts, revisions, orphaned variations, unused attributes, orphaned product terms, orphaned product meta, and products without a title, a price, or variations
+* New: Orders tab — old pending, failed, and canceled orders, abandoned guest orders, trashed orders, orphaned items, item meta, addresses, and operational data, plus orders linked to a deleted customer, which can be turned into guest orders instead of being deleted
+* New: Coupons tab — expired, unused, and trashed coupons
+* New: Customers tab — customers with no orders, orphaned customer meta, orphaned customer analytics, inactive customers, and expired customer sessions
+* New: the WooCommerce tabs keep working after WooCommerce is uninstalled, so the data left in the database can still be removed
+* New: scheduled cleanup for each WooCommerce tab and for each single group
+* Improved: every WooCommerce entry is counted in one tab only, so products, orders, and coupons are no longer reported both in their tab and in the Posts, Post Meta, User Meta, or Term Relationships tabs
+* Improved: product reviews and comments on products are managed in the Comments tab together with every other comment
+* Improved: a comment is now considered orphaned also when the comment it replied to no longer exists
+* Improved: the counts are refreshed automatically when a plugin or a theme is activated, deactivated, or removed
+* Improved: the counts of the Posts and Comments tabs are refreshed as soon as posts or comments change in WordPress
+* Fixed: clearing a whole group from a WooCommerce tab now refreshes the counts of the other tabs as well
+* Fixed: the plugin no longer creates a new transient for every prefix scan and every change of the installed plugins, and it removes the ones left by previous versions
 
 = 1.4.7 – 09/17/2026 =
 * Improved: added recognition for additional plugins
@@ -252,8 +283,8 @@ PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these 
 
 == Upgrade Notice ==
 
-= 1.6.0 =
-Large update: every module was rewritten for speed and reliability on big databases and multisite networks. The extended code search in the Prefix Scanner is now off until you enable it. Back up your database before cleaning, as always.
+= 1.5.0 =
+Adds a WooCommerce section with tabs for products, orders, coupons, and customers, and keeps every entry counted in a single tab. Back up your database before cleaning, as always.
 
 == External services ==
 
@@ -305,16 +336,3 @@ fill in yourself: the item type, the item name, the plugin or theme you associat
 your notes, plus the plugin, WordPress and PHP version numbers. It is sent through your own
 site's mail system, it carries no site URL and no user data, and nothing is sent unless you
 press the button.
-
-= Controlling this from code =
-
-Site owners and hosts can control both services with filters:
-
-    // Hide the extended code search entirely: the option disappears from the UI.
-    add_filter( 'cbdc_pf_remote_search_available', '__return_false' );
-
-    // Disable the WordPress.org lookup.
-    add_filter( 'cbdc_pf_wporg_search_enabled', '__return_false' );
-
-The consent for the extended code search is stored in the site option
-`cbdc_pf_remote_consent` (`0` = off, which is the default).

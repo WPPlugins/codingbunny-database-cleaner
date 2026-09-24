@@ -277,7 +277,64 @@ function cbdc_comments_cache_key()
 {
     $version = function_exists('cbdc_get_patterns_version') ? (string) cbdc_get_patterns_version() : '0';
 
-    return CBDC_COMMENTS_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_comments_cache_version());
+    return CBDC_COMMENTS_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_comments_cache_version() . '|' . implode(',', cbdc_comments_excluded_types()) . '|' . implode(',', cbdc_comments_excluded_post_types()));
+}
+
+function cbdc_comments_sanitize_list($values)
+{
+    $clean = [];
+
+    foreach ((array) $values as $value) {
+        $value = sanitize_key((string) $value);
+
+        if ('' !== $value) {
+            $clean[] = $value;
+        }
+    }
+
+    $clean = array_values(array_unique($clean));
+    sort($clean);
+
+    return $clean;
+}
+
+function cbdc_comments_excluded_types()
+{
+    return cbdc_comments_sanitize_list(apply_filters('cbdc_comments_excluded_types', []));
+}
+
+function cbdc_comments_excluded_post_types()
+{
+    return cbdc_comments_sanitize_list(apply_filters('cbdc_comments_excluded_post_types', (array) apply_filters('cbdc_posts_excluded_post_types', [])));
+}
+
+function cbdc_comments_orphan_sql()
+{
+    global $wpdb;
+
+    return '( p.ID IS NULL OR ( c.comment_parent > 0 AND NOT EXISTS ( SELECT 1 FROM ' . $wpdb->comments . ' cbdc_pc WHERE cbdc_pc.comment_ID = c.comment_parent ) ) )';
+}
+
+function cbdc_comments_exclusion()
+{
+    global $wpdb;
+
+    $types = cbdc_comments_excluded_types();
+    $post_types = cbdc_comments_excluded_post_types();
+    $parts = [];
+    $params = [];
+
+    if (!empty($types)) {
+        $parts[] = 'c.comment_type NOT IN ( ' . implode(', ', array_fill(0, count($types), '%s')) . ' )';
+        $params = array_merge($params, $types);
+    }
+
+    if (!empty($post_types)) {
+        $parts[] = 'NOT EXISTS ( SELECT 1 FROM ' . $wpdb->posts . ' cbdc_cp WHERE cbdc_cp.ID = c.comment_post_ID AND cbdc_cp.post_type IN ( ' . implode(', ', array_fill(0, count($post_types), '%s')) . ' ) )';
+        $params = array_merge($params, $post_types);
+    }
+
+    return ['sql' => empty($parts) ? '' : '( ' . implode(' AND ', $parts) . ' )', 'params' => $params];
 }
 
 function cbdc_comments_cache_id($suffix)
@@ -445,7 +502,7 @@ function cbdc_comments_filter_clause($filter)
         case 'trackback':
             return ['sql' => 'c.comment_type = %s', 'params' => ['trackback'], 'needs_join' => false];
         case 'orphan':
-            return ['sql' => 'p.ID IS NULL', 'params' => [], 'needs_join' => true];
+            return ['sql' => cbdc_comments_orphan_sql(), 'params' => [], 'needs_join' => true];
         default:
             return ['sql' => '', 'params' => [], 'needs_join' => false];
     }
@@ -457,6 +514,13 @@ function cbdc_comments_where($filter, $search = '')
 
     $parts = [];
     $params = [];
+
+    $exclusion = cbdc_comments_exclusion();
+
+    if ('' !== $exclusion['sql']) {
+        $parts[] = $exclusion['sql'];
+        $params = array_merge($params, $exclusion['params']);
+    }
 
     $clause = cbdc_comments_filter_clause($filter);
 
@@ -495,7 +559,8 @@ function cbdc_comments_select_columns()
     return 'SELECT c.comment_ID, c.comment_post_ID, c.comment_author, c.comment_type, c.comment_approved,
 			LENGTH(c.comment_content) AS val_len,
 			SUBSTRING(c.comment_content, 1, 81) AS content_preview,
-			CASE WHEN p.ID IS NOT NULL THEN 1 ELSE 0 END AS post_exists';
+			CASE WHEN p.ID IS NOT NULL THEN 1 ELSE 0 END AS post_exists,
+			CASE WHEN ' . cbdc_comments_orphan_sql() . ' THEN 1 ELSE 0 END AS is_orphan';
 }
 
 function cbdc_comments_run_var($sql, array $params)
@@ -547,10 +612,16 @@ function cbdc_comments_site_matrix($site_id)
 
     cbdc_comments_switch($site_id);
 
-    $rows = $wpdb->get_results(
-        'SELECT comment_approved, comment_type, COUNT(*) AS n FROM ' . $wpdb->comments . ' GROUP BY comment_approved, comment_type', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        ARRAY_A
-    );
+    $exclusion = cbdc_comments_exclusion();
+
+    if ('' === $exclusion['sql']) {
+        $rows = $wpdb->get_results(
+            'SELECT comment_approved, comment_type, COUNT(*) AS n FROM ' . $wpdb->comments . ' GROUP BY comment_approved, comment_type', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            ARRAY_A
+        );
+    } else {
+        $rows = cbdc_comments_run_results('SELECT c.comment_approved, c.comment_type, COUNT(*) AS n FROM ' . $wpdb->comments . ' c WHERE ' . $exclusion['sql'] . ' GROUP BY c.comment_approved, c.comment_type', $exclusion['params']);
+    }
 
     cbdc_comments_restore();
 
@@ -625,8 +696,11 @@ function cbdc_comments_site_bytes($site_id)
 
     cbdc_comments_switch($site_id);
 
-    $total = (int) cbdc_comments_run_var('SELECT SUM(LENGTH(c.comment_content))' . cbdc_comments_from_clause(false), []);
-    $orphan = (int) cbdc_comments_run_var('SELECT SUM(LENGTH(c.comment_content))' . cbdc_comments_from_clause(true) . ' WHERE p.ID IS NULL', []);
+    $exclusion = cbdc_comments_exclusion();
+    $and = '' === $exclusion['sql'] ? '' : ' AND ' . $exclusion['sql'];
+
+    $total = (int) cbdc_comments_run_var('SELECT SUM(LENGTH(c.comment_content))' . cbdc_comments_from_clause(false) . ('' === $exclusion['sql'] ? '' : ' WHERE ' . $exclusion['sql']), $exclusion['params']);
+    $orphan = (int) cbdc_comments_run_var('SELECT SUM(LENGTH(c.comment_content))' . cbdc_comments_from_clause(true) . ' WHERE ' . cbdc_comments_orphan_sql() . $and, $exclusion['params']);
 
     cbdc_comments_restore();
 
@@ -695,7 +769,8 @@ function cbdc_comments_shape_row(array $row, $site_id)
     $approved = isset($row['comment_approved']) ? (string) $row['comment_approved'] : '1';
     $val_len = isset($row['val_len']) ? (int) $row['val_len'] : 0;
     $raw_preview = isset($row['content_preview']) ? (string) $row['content_preview'] : '';
-    $orphan = empty($row['post_exists']);
+    $post_exists = !empty($row['post_exists']);
+    $orphan = isset($row['is_orphan']) ? !empty($row['is_orphan']) : !$post_exists;
 
     $preview = mb_strlen($raw_preview, 'UTF-8') > 80 ? mb_substr($raw_preview, 0, 80, 'UTF-8') . '…' : $raw_preview;
 
@@ -708,6 +783,7 @@ function cbdc_comments_shape_row(array $row, $site_id)
         'value' => $preview,
         'size_bytes' => $val_len,
         'orphan' => $orphan ? 1 : 0,
+        'post_exists' => $post_exists ? 1 : 0,
         'site_id' => (int) $site_id,
     ];
 }
@@ -754,7 +830,15 @@ function cbdc_comments_fetch_site($site_id, $filter, $search, $orderby, $order, 
 
 function cbdc_comments_cleanable_where()
 {
-    return ' WHERE c.comment_approved IN ( %s, %s ) OR c.comment_type IN ( %s, %s ) OR p.ID IS NULL';
+    $exclusion = cbdc_comments_exclusion();
+    $where = ' WHERE c.comment_approved IN ( %s, %s ) OR c.comment_type IN ( %s, %s ) OR ' . cbdc_comments_orphan_sql();
+
+    return '' === $exclusion['sql'] ? $where : ' WHERE ( c.comment_approved IN ( %s, %s ) OR c.comment_type IN ( %s, %s ) OR ' . cbdc_comments_orphan_sql() . ' ) AND ' . $exclusion['sql'];
+}
+
+function cbdc_comments_cleanable_params()
+{
+    return array_merge(['spam', 'trash', 'pingback', 'trackback'], cbdc_comments_exclusion()['params']);
 }
 
 function cbdc_comments_count_cleanable_site($site_id)
@@ -769,7 +853,7 @@ function cbdc_comments_count_cleanable_site($site_id)
 
     cbdc_comments_switch($site_id);
 
-    $params = ['spam', 'trash', 'pingback', 'trackback'];
+    $params = cbdc_comments_cleanable_params();
     $where = cbdc_comments_cleanable_where();
 
     $count = (int) cbdc_comments_run_var('SELECT COUNT(*)' . cbdc_comments_from_clause(true) . $where, $params);
@@ -1042,14 +1126,16 @@ function cbdc_comments_filter_deletable_ids($site_id, array $comment_ids)
     foreach (array_chunk($comment_ids, $chunk_size) as $chunk) {
         $placeholders = implode(', ', array_fill(0, count($chunk), '%d'));
 
+        $exclusion = cbdc_comments_exclusion();
         $sql =
             'SELECT c.comment_ID, c.comment_approved, c.comment_type, CASE WHEN p.ID IS NOT NULL THEN 1 ELSE 0 END AS post_exists' .
             cbdc_comments_from_clause(true) .
             ' WHERE c.comment_ID IN ( ' .
             $placeholders .
-            ' )';
+            ' )' .
+            ('' === $exclusion['sql'] ? '' : ' AND ' . $exclusion['sql']);
 
-        foreach (cbdc_comments_run_results($sql, $chunk) as $row) {
+        foreach (cbdc_comments_run_results($sql, array_merge($chunk, $exclusion['params'])) as $row) {
             if (cbdc_comment_is_deletable($row)) {
                 $allowed[] = (int) $row['comment_ID'];
             }
@@ -1530,7 +1616,7 @@ trait CBDC_Admin_Comments
         echo '<h4>' . esc_html__('How do they impact your database?', 'codingbunny-database-cleaner') . '</h4>';
         echo '<p>' .
             esc_html__(
-                'Spam bots can flood your website with thousands of fake comments in a very short time. Even if your anti-spam plugin catches them, keeping thousands of spam or trashed comments in the wp_comments table drastically increases your database size. This bloat slows down comment moderation dashboard loads and forces your server to work harder to render real user discussions.',
+                'Spam bots can flood your website with thousands of fake comments in a very short time. Even if your anti-spam plugin catches them, keeping thousands of spam or trashed comments in the wp_comments table drastically increases your database size. This bloat slows down comment moderation dashboard loads and forces your server to work harder to render real user discussions. A comment is considered orphaned when the post, page or product it belongs to, or the comment it replied to, no longer exists.',
                 'codingbunny-database-cleaner'
             ) .
             '</p>';
@@ -1745,6 +1831,7 @@ trait CBDC_Admin_Comments
         $size_bytes = isset($row['size_bytes']) ? (int) $row['size_bytes'] : 0;
         $site_id = isset($row['site_id']) ? (int) $row['site_id'] : (int) get_current_blog_id();
         $orphan = !empty($row['orphan']);
+        $post_exists = isset($row['post_exists']) ? !empty($row['post_exists']) : !$orphan;
 
         $status_label = $this->cbdc_comment_status_label($approved);
         $status_class = $this->cbdc_comment_status_class($approved);
@@ -1756,8 +1843,10 @@ trait CBDC_Admin_Comments
         echo '<td>' . esc_html(number_format_i18n($comment_id)) . '</td>';
 
         echo '<td>';
-        if ($orphan) {
+        if ($orphan && !$post_exists) {
             echo '<span class="cbdc-origin-not-installed">' . esc_html(number_format_i18n($post_id)) . ' (' . esc_html__('orphan', 'codingbunny-database-cleaner') . ')</span>';
+        } elseif ($orphan) {
+            echo '<span class="cbdc-origin-not-installed">' . esc_html(number_format_i18n($post_id)) . ' (' . esc_html__('reply to a deleted comment', 'codingbunny-database-cleaner') . ')</span>';
         } else {
             echo esc_html(number_format_i18n($post_id));
         }

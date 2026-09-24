@@ -15,6 +15,14 @@ if (!defined('CBDC_PF_MAX_FILE_BYTES')) {
     define('CBDC_PF_MAX_FILE_BYTES', 1500000);
 }
 
+if (!defined('CBDC_PF_REMOTE_STORE')) {
+    define('CBDC_PF_REMOTE_STORE', 'cbdc_pf_remote');
+}
+
+if (!defined('CBDC_PF_REMOTE_MAX')) {
+    define('CBDC_PF_REMOTE_MAX', 200);
+}
+
 if (!defined('CBDC_PF_REMOTE_TTL')) {
     define('CBDC_PF_REMOTE_TTL', 21600);
 }
@@ -680,7 +688,14 @@ trait CBDC_Admin_PrefixFinder
 
     protected function pf_remote_cache_key(string $scope, string $prefix): string
     {
-        return 'cbdc_pf_' . sanitize_key($scope) . '_' . md5(mb_strtolower(trim($prefix), 'UTF-8'));
+        return sanitize_key($scope) . '_' . md5(mb_strtolower(trim($prefix), 'UTF-8'));
+    }
+
+    protected function pf_remote_store(): array
+    {
+        $store = get_site_transient(CBDC_PF_REMOTE_STORE);
+
+        return is_array($store) ? $store : [];
     }
 
     protected function pf_get_cached_remote(string $scope, string $prefix)
@@ -691,9 +706,14 @@ trait CBDC_Admin_PrefixFinder
             return false;
         }
 
-        $cached = get_site_transient($this->pf_remote_cache_key($scope, $prefix));
+        $store = $this->pf_remote_store();
+        $key = $this->pf_remote_cache_key($scope, $prefix);
 
-        return is_array($cached) ? $cached : false;
+        if (!isset($store[$key]['e'], $store[$key]['p']) || (int) $store[$key]['e'] < time() || !is_array($store[$key]['p'])) {
+            return false;
+        }
+
+        return $store[$key]['p'];
     }
 
     protected function pf_set_cached_remote(string $scope, string $prefix, array $payload): void
@@ -704,7 +724,32 @@ trait CBDC_Admin_PrefixFinder
             return;
         }
 
-        set_site_transient($this->pf_remote_cache_key($scope, $prefix), $payload, $ttl);
+        $now = time();
+        $store = $this->pf_remote_store();
+        $key = $this->pf_remote_cache_key($scope, $prefix);
+
+        foreach ($store as $entry_key => $entry) {
+            if (!isset($entry['e']) || (int) $entry['e'] < $now) {
+                unset($store[$entry_key]);
+            }
+        }
+
+        unset($store[$key]);
+        $store[$key] = ['e' => $now + $ttl, 'p' => $payload];
+
+        $max = (int) apply_filters('cbdc_pf_remote_cache_max', CBDC_PF_REMOTE_MAX);
+
+        if ($max > 0 && count($store) > $max) {
+            $store = array_slice($store, -$max, null, true);
+        }
+
+        $expires = 0;
+
+        foreach ($store as $entry) {
+            $expires = max($expires, (int) $entry['e']);
+        }
+
+        set_site_transient(CBDC_PF_REMOTE_STORE, $store, max(300, $expires - $now));
     }
 
     private function pf_http_timeout(): int

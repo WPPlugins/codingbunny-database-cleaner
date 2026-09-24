@@ -276,7 +276,83 @@ function cbdc_term_relationships_bump_cache_version()
 function cbdc_term_relationships_cache_key()
 {
     $version = function_exists('cbdc_get_patterns_version') ? (string) cbdc_get_patterns_version() : '0';
-    return CBDC_REL_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_term_relationships_cache_version());
+    return CBDC_REL_CACHE_KEY_PREFIX . md5($version . '|' . cbdc_term_relationships_cache_version() . '|' . implode(',', cbdc_term_relationships_excluded_taxonomies()) . '|' . implode(',', cbdc_term_relationships_excluded_prefixes()));
+}
+
+function cbdc_term_relationships_clean_list($values)
+{
+    $clean = [];
+
+    foreach ((array) $values as $value) {
+        $value = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $value);
+
+        if ('' !== $value) {
+            $clean[] = $value;
+        }
+    }
+
+    $clean = array_values(array_unique($clean));
+    sort($clean);
+
+    return $clean;
+}
+
+function cbdc_term_relationships_excluded_taxonomies()
+{
+    return cbdc_term_relationships_clean_list(apply_filters('cbdc_term_relationships_excluded_taxonomies', []));
+}
+
+function cbdc_term_relationships_excluded_prefixes()
+{
+    return cbdc_term_relationships_clean_list(apply_filters('cbdc_term_relationships_excluded_taxonomy_prefixes', []));
+}
+
+function cbdc_term_relationships_taxonomy_excluded($taxonomy)
+{
+    $taxonomy = (string) $taxonomy;
+
+    if ('' === $taxonomy) {
+        return false;
+    }
+
+    if (in_array($taxonomy, cbdc_term_relationships_excluded_taxonomies(), true)) {
+        return true;
+    }
+
+    foreach (cbdc_term_relationships_excluded_prefixes() as $prefix) {
+        if (0 === strpos($taxonomy, $prefix)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function cbdc_term_relationships_exclusion()
+{
+    global $wpdb;
+
+    $taxonomies = cbdc_term_relationships_excluded_taxonomies();
+    $prefixes = cbdc_term_relationships_excluded_prefixes();
+
+    if (empty($taxonomies) && empty($prefixes)) {
+        return ['sql' => '', 'params' => []];
+    }
+
+    $parts = [];
+    $params = [];
+
+    if (!empty($taxonomies)) {
+        $parts[] = 'tt.taxonomy NOT IN (' . implode(',', array_fill(0, count($taxonomies), '%s')) . ')';
+        $params = array_merge($params, $taxonomies);
+    }
+
+    foreach ($prefixes as $prefix) {
+        $parts[] = 'tt.taxonomy NOT LIKE %s';
+        $params[] = $wpdb->esc_like($prefix) . '%';
+    }
+
+    return ['sql' => '( tt.taxonomy IS NULL OR ( ' . implode(' AND ', $parts) . ' ) )', 'params' => $params];
 }
 
 function cbdc_term_relationships_cache_id($suffix)
@@ -510,7 +586,14 @@ function cbdc_term_relationships_orphan_where($site_id)
         $params = array_merge($params, array_map('strval', $post_backed));
     }
 
-    return ['sql' => '( ' . implode(' OR ', $parts) . ' )', 'params' => $params];
+    $post_backed_where = '( ' . implode(' OR ', $parts) . ' )';
+    $exclusion = cbdc_term_relationships_exclusion();
+
+    if ('' !== $exclusion['sql']) {
+        return ['sql' => '( ' . $post_backed_where . ' AND ' . $exclusion['sql'] . ' )', 'params' => array_merge($params, $exclusion['params'])];
+    }
+
+    return ['sql' => $post_backed_where, 'params' => $params];
 }
 
 function cbdc_resolve_taxonomy_origin($taxonomy)
@@ -643,7 +726,14 @@ function cbdc_term_relationships_count_raw($site_id)
     global $wpdb;
 
     $switched = cbdc_term_relationships_switch($site_id);
-    $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->term_relationships); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+    $exclusion = cbdc_term_relationships_exclusion();
+
+    if ('' === $exclusion['sql']) {
+        $count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->term_relationships); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+    } else {
+        $count = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->term_relationships . ' tr LEFT JOIN ' . $wpdb->term_taxonomy . ' tt ON tr.term_taxonomy_id = tt.term_taxonomy_id WHERE ' . $exclusion['sql'], $exclusion['params'])); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+    }
+
     cbdc_term_relationships_restore($switched);
 
     cbdc_term_relationships_cache_set($cache_suffix, $count);
@@ -691,7 +781,9 @@ function cbdc_term_relationships_get_distinct_taxonomies($site_id, $search = '')
     $wpdb->flush();
     cbdc_term_relationships_restore($switched);
 
-    $taxonomies = array_values(array_filter(array_map('strval', (array) $taxonomies)));
+    $taxonomies = array_values(array_filter(array_map('strval', (array) $taxonomies), static function ($taxonomy) {
+        return '' !== $taxonomy && !cbdc_term_relationships_taxonomy_excluded($taxonomy);
+    }));
 
     cbdc_term_relationships_cache_set($cache_suffix, $taxonomies);
 
@@ -877,6 +969,13 @@ function cbdc_term_relationships_build_where($search)
     $parts = ['1=1'];
     $params = [];
 
+    $exclusion = cbdc_term_relationships_exclusion();
+
+    if ('' !== $exclusion['sql']) {
+        $parts[] = $exclusion['sql'];
+        $params = array_merge($params, $exclusion['params']);
+    }
+
     $search = sanitize_text_field((string) $search);
 
     if ('' !== $search) {
@@ -894,6 +993,13 @@ function cbdc_term_relationships_build_where_with_taxonomies($search, array $tax
 
     $parts = ['1=1'];
     $params = [];
+
+    $exclusion = cbdc_term_relationships_exclusion();
+
+    if ('' !== $exclusion['sql']) {
+        $parts[] = $exclusion['sql'];
+        $params = array_merge($params, $exclusion['params']);
+    }
 
     $search = sanitize_text_field((string) $search);
 
@@ -922,6 +1028,13 @@ function cbdc_term_relationships_build_where_with_pairs($search, array $pairs)
 
     $parts = ['1=1'];
     $params = [];
+
+    $exclusion = cbdc_term_relationships_exclusion();
+
+    if ('' !== $exclusion['sql']) {
+        $parts[] = $exclusion['sql'];
+        $params = array_merge($params, $exclusion['params']);
+    }
 
     $search = sanitize_text_field((string) $search);
 
@@ -1400,6 +1513,40 @@ function cbdc_term_relationships_purge_object_cache(array $pairs, array $taxonom
     wp_cache_set('last_changed', microtime(), 'terms');
 }
 
+function cbdc_term_relationships_drop_excluded_pairs(array $pairs)
+{
+    if ('' === cbdc_term_relationships_exclusion()['sql'] || empty($pairs)) {
+        return $pairs;
+    }
+
+    global $wpdb;
+
+    $tt_ids = array_values(array_unique(array_map(static function ($pair) {
+        return (int) $pair['term_taxonomy_id'];
+    }, $pairs)));
+
+    $rows = (array) $wpdb->get_results(
+        $wpdb->prepare('SELECT term_taxonomy_id, taxonomy FROM ' . $wpdb->term_taxonomy . ' WHERE term_taxonomy_id IN (' . implode(',', array_fill(0, count($tt_ids), '%d')) . ')', $tt_ids), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+    $blocked = [];
+
+    foreach ($rows as $row) {
+        if (cbdc_term_relationships_taxonomy_excluded(isset($row['taxonomy']) ? $row['taxonomy'] : '')) {
+            $blocked[(int) $row['term_taxonomy_id']] = true;
+        }
+    }
+
+    if (empty($blocked)) {
+        return $pairs;
+    }
+
+    return array_values(array_filter($pairs, static function ($pair) use ($blocked) {
+        return !isset($blocked[(int) $pair['term_taxonomy_id']]);
+    }));
+}
+
 function cbdc_delete_term_relationships_by_ids($pairs)
 {
     if (empty($pairs)) {
@@ -1447,6 +1594,13 @@ function cbdc_delete_term_relationships_by_ids($pairs)
         $unique = array_slice(array_values($site_pairs), 0, $budget);
 
         $switched = cbdc_term_relationships_switch($site_id);
+
+        $unique = cbdc_term_relationships_drop_excluded_pairs($unique);
+
+        if (empty($unique)) {
+            cbdc_term_relationships_restore($switched);
+            continue;
+        }
 
         $budget -= count($unique);
         $processed += count($unique);

@@ -27,9 +27,40 @@ if (!defined('CBDC_ADMIN_KEYS_CHUNK')) {
     define('CBDC_ADMIN_KEYS_CHUNK', 200);
 }
 
+if (!trait_exists('CBDC_Admin_WC_Products')) {
+    trait CBDC_Admin_WC_Products
+    {
+    }
+}
+
+if (!trait_exists('CBDC_Admin_WC_Orders')) {
+    trait CBDC_Admin_WC_Orders
+    {
+    }
+}
+
+if (!trait_exists('CBDC_Admin_WC_Coupons')) {
+    trait CBDC_Admin_WC_Coupons
+    {
+    }
+}
+
+if (!trait_exists('CBDC_Admin_WC_Customers')) {
+    trait CBDC_Admin_WC_Customers
+    {
+    }
+}
+
 class CBDC_Admin
 {
-    use CBDC_Admin_Helpers;
+    use CBDC_Admin_Helpers {
+        CBDC_Admin_Helpers::get_admin_notice_map as private get_core_admin_notice_map;
+        CBDC_Admin_Helpers::render_admin_notices as private render_core_admin_notices;
+    }
+    use CBDC_Admin_WC_Products;
+    use CBDC_Admin_WC_Orders;
+    use CBDC_Admin_WC_Coupons;
+    use CBDC_Admin_WC_Customers;
     use CBDC_Admin_Notice_Builder;
     use CBDC_Admin_Tables;
     use CBDC_Admin_Options;
@@ -91,7 +122,7 @@ class CBDC_Admin
 
     protected function get_admin_post_actions(): array
     {
-        return [
+        $actions = [
             'cbdc_delete_table' => 'handle_delete_table',
             'cbdc_optimize_table' => 'handle_optimize_table',
             'cbdc_delete_tables_bulk' => 'handle_delete_tables_bulk',
@@ -160,6 +191,157 @@ class CBDC_Admin
             'cbdc_delete_oembed_single' => 'handle_delete_oembed_single',
 
             'cbdc_enhanced_cleanup' => 'handle_enhanced_cleanup',
+        ];
+
+        return array_merge($actions, $this->get_wc_admin_post_actions());
+    }
+
+    protected function get_wc_admin_post_actions(): array
+    {
+        $candidates = [
+            'cbdc_delete_wc_products_bulk' => 'handle_delete_wc_products_bulk',
+            'cbdc_delete_wc_product_single' => 'handle_delete_wc_product_single',
+            'cbdc_delete_wc_orders_bulk' => 'handle_delete_wc_orders_bulk',
+            'cbdc_delete_wc_order_single' => 'handle_delete_wc_order_single',
+            'cbdc_delete_wc_coupons_bulk' => 'handle_delete_wc_coupons_bulk',
+            'cbdc_delete_wc_coupon_single' => 'handle_delete_wc_coupon_single',
+            'cbdc_delete_wc_customers_bulk' => 'handle_delete_wc_customers_bulk',
+            'cbdc_delete_wc_customer_single' => 'handle_delete_wc_customer_single',
+        ];
+
+        $actions = [];
+
+        foreach ($candidates as $action => $method) {
+            if (method_exists($this, $method)) {
+                $actions[$action] = $method;
+            }
+        }
+
+        return $actions;
+    }
+
+    protected function get_admin_notice_map()
+    {
+        return array_merge($this->get_core_admin_notice_map(), [
+            'wc_products_deleted' => ['updated', __('WooCommerce product leftovers deleted.', 'codingbunny-database-cleaner')],
+            'wc_orders_deleted' => ['updated', __('WooCommerce order leftovers deleted.', 'codingbunny-database-cleaner')],
+            'wc_orders_converted' => ['updated', __('Orders of deleted customers turned into guest orders.', 'codingbunny-database-cleaner')],
+            'wc_coupons_deleted' => ['updated', __('WooCommerce coupons deleted.', 'codingbunny-database-cleaner')],
+            'wc_customers_deleted' => ['updated', __('WooCommerce customer leftovers deleted.', 'codingbunny-database-cleaner')],
+        ]);
+    }
+
+    public function render_admin_notices()
+    {
+        $this->render_core_admin_notices();
+
+        if (!$this->is_cbdc_admin_screen()) {
+            return;
+        }
+
+        $skipped = isset($_GET['cbdc_wc_skipped']) ? absint(wp_unslash($_GET['cbdc_wc_skipped'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        if ($skipped <= 0) {
+            return;
+        }
+
+        echo '<div class="notice notice-warning is-dismissible"><p>' .
+            esc_html(
+                sprintf(
+                    /* translators: %s: number of entries that were kept. */
+                    _n(
+                        '%s entry was kept because it is still in use or no longer matched the group it was selected from.',
+                        '%s entries were kept because they are still in use or no longer matched the group they were selected from.',
+                        $skipped,
+                        'codingbunny-database-cleaner'
+                    ),
+                    number_format_i18n($skipped)
+                )
+            ) .
+            '</p></div>';
+    }
+
+    protected function wc_section_available(): bool
+    {
+        return function_exists('cbdc_wc_section_available') && cbdc_wc_section_available();
+    }
+
+    private function get_wc_tabs_definition(): array
+    {
+        if (!$this->wc_section_available()) {
+            return [];
+        }
+
+        $tabs = [];
+
+        if (function_exists('cbdc_wcp_tab_counts') && method_exists($this, 'render_wc_products_page')) {
+            $tabs['wc-products'] = ['label' => __('Products', 'codingbunny-database-cleaner'), 'group' => 'woo', 'icon' => 'dashicons-products'];
+        }
+
+        if (function_exists('cbdc_wco_tab_counts') && method_exists($this, 'render_wc_orders_page')) {
+            $tabs['wc-orders'] = ['label' => __('Orders', 'codingbunny-database-cleaner'), 'group' => 'woo', 'icon' => 'dashicons-clipboard'];
+        }
+
+        if (function_exists('cbdc_wccp_tab_counts') && method_exists($this, 'render_wc_coupons_page')) {
+            $tabs['wc-coupons'] = ['label' => __('Coupons', 'codingbunny-database-cleaner'), 'group' => 'woo', 'icon' => 'dashicons-tickets-alt'];
+        }
+
+        if (function_exists('cbdc_wcc_tab_counts') && method_exists($this, 'render_wc_customers_page')) {
+            $tabs['wc-customers'] = ['label' => __('Customers', 'codingbunny-database-cleaner'), 'group' => 'woo', 'icon' => 'dashicons-groups'];
+        }
+
+        return $tabs;
+    }
+
+    private function get_sidebar_group_label(string $group): string
+    {
+        $labels = [
+            'woo' => __('WooCommerce', 'codingbunny-database-cleaner'),
+        ];
+
+        return isset($labels[$group]) ? (string) $labels[$group] : $group;
+    }
+
+    private function get_sidebar_group_icon(string $group): string
+    {
+        $paths = [
+            'woo' => 'M2.227 4.857A2.228 2.228 0 000 7.094v7.457c0 1.236 1.001 2.237 2.237 2.237h9.253l4.229 2.355-.962-2.355h7.006c1.236 0 2.237-1 2.237-2.237V7.094c0-1.236-1-2.237-2.237-2.237zm8.08 1.311c.194.002.372.071.535.2a.769.769 0 01.304.56.851.851 0 01-.098.47c-.382.707-.696 1.894-.951 3.542-.246 1.6-.334 2.846-.275 3.739.02.245-.02.46-.118.647a.632.632 0 01-.52.353c-.255.02-.52-.098-.775-.362-.913-.933-1.639-2.326-2.169-4.18a184.085 184.085 0 00-1.413 2.825c-.578 1.11-1.069 1.678-1.481 1.708-.265.02-.49-.206-.687-.677-.5-1.286-1.04-3.768-1.619-7.448-.03-.255.02-.48.157-.657.137-.186.344-.284.618-.304.5-.04.785.196.854.706.304 2.051.638 3.788.991 5.21L5.809 8.41c.196-.373.441-.57.736-.589.431-.03.696.245.804.824.246 1.305.56 2.414.932 3.356.255-2.492.687-4.288 1.295-5.397.148-.274.363-.412.648-.431a.866.866 0 01.084-.004zm3.734 1.063c.167 0 .343.02.53.06.687.146 1.216.52 1.57 1.137.314.53.47 1.168.47 1.933 0 1.011-.254 1.933-.765 2.777-.588.981-1.354 1.472-2.305 1.472-.167 0-.344-.02-.53-.059-.697-.147-1.217-.52-1.57-1.138-.314-.54-.471-1.187-.471-1.943 0-1.01.255-1.933.765-2.767.599-.981 1.364-1.472 2.306-1.472zm6.152 0c.167 0 .343.02.53.06.696.146 1.216.52 1.57 1.137.314.53.47 1.168.47 1.933 0 1.011-.254 1.933-.765 2.777-.588.981-1.354 1.472-2.305 1.472-.167 0-.344-.02-.53-.059-.697-.147-1.217-.52-1.57-1.138-.314-.54-.471-1.187-.471-1.943 0-1.01.255-1.933.765-2.767.599-.981 1.364-1.472 2.306-1.472zm-6.107 1.645c-.307-.002-.606.201-.889.622a3.173 3.173 0 00-.52 1.168c-.05.225-.069.47-.069.716 0 .284.06.589.177.893.147.382.343.589.579.638.245.049.51-.06.795-.315.363-.323.608-.804.745-1.452.05-.225.069-.47.069-.726a2.49 2.49 0 00-.176-.893c-.148-.382-.344-.588-.58-.637a.714.714 0 00-.131-.014zm6.152 0c-.307-.002-.606.201-.889.622a3.173 3.173 0 00-.52 1.168c-.049.225-.069.47-.069.716 0 .284.06.589.177.893.147.382.344.589.579.638.245.049.51-.06.795-.315.363-.323.608-.804.745-1.452.04-.225.07-.47.07-.726a2.49 2.49 0 00-.177-.893c-.148-.382-.344-.588-.58-.637a.714.714 0 00-.131-.014Z',
+        ];
+
+        if (!isset($paths[$group])) {
+            return '';
+        }
+
+        return '<svg class="cbdc-sidebar-group-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="' . esc_attr($paths[$group]) . '"></path></svg>';
+    }
+
+    private function get_valid_tabs(): array
+    {
+        return array_values(array_unique(array_merge(self::VALID_TABS, array_keys($this->get_wc_tabs_definition()))));
+    }
+
+    private function get_wc_tab_state_defaults(): array
+    {
+        return [
+            'wc-products' => ['orderby' => 'size', 'order' => 'desc', 'paged' => 1],
+            'wc-orders' => ['orderby' => 'date', 'order' => 'asc', 'paged' => 1],
+            'wc-coupons' => ['orderby' => 'date', 'order' => 'asc', 'paged' => 1],
+            'wc-customers' => ['orderby' => 'date', 'order' => 'asc', 'paged' => 1],
+        ];
+    }
+
+    private function resolve_wc_tab_state(array $default): array
+    {
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        $orderby = isset($_GET['orderby']) ? sanitize_key(wp_unslash($_GET['orderby'])) : '';
+        $order = isset($_GET['order']) ? sanitize_key(wp_unslash($_GET['order'])) : '';
+        $paged = isset($_GET['paged']) ? absint(wp_unslash($_GET['paged'])) : 0;
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+        return [
+            'orderby' => '' !== $orderby ? $orderby : $default['orderby'],
+            'order' => in_array($order, ['asc', 'desc'], true) ? $order : $default['order'],
+            'paged' => $paged > 0 ? $paged : (int) $default['paged'],
         ];
     }
 
@@ -604,6 +786,10 @@ class CBDC_Admin
         $tabs['posts'] = $this->get_posts_cleanup_count_and_bytes();
         $tabs['comments'] = $this->get_comments_cleanup_count_and_bytes();
 
+        foreach ($this->get_wc_cleanup_summaries() as $slug => $data) {
+            $tabs[$slug] = $data;
+        }
+
         foreach ($tabs as $slug => $data) {
             $tabs[$slug] = [
                 'count' => max(0, (int) ($data['count'] ?? 0)),
@@ -614,14 +800,50 @@ class CBDC_Admin
         return (array) apply_filters('cbdc_full_cleanup_summary', $tabs);
     }
 
+    private function get_wc_cleanup_summaries(): array
+    {
+        $summaries = [];
+
+        if (!$this->wc_section_available()) {
+            return $summaries;
+        }
+
+        if (function_exists('cbdc_wcp_cleanup_summary')) {
+            $summaries['wc-products'] = (array) cbdc_wcp_cleanup_summary('all');
+        }
+
+        if (function_exists('cbdc_wco_cleanup_summary')) {
+            $summaries['wc-orders'] = (array) cbdc_wco_cleanup_summary('all');
+        }
+
+        if (function_exists('cbdc_wccp_cleanup_summary')) {
+            $summaries['wc-coupons'] = (array) cbdc_wccp_cleanup_summary('all');
+        }
+
+        if (function_exists('cbdc_wcc_cleanup_summary')) {
+            $summaries['wc-customers'] = (array) cbdc_wcc_cleanup_summary('all');
+        }
+
+        return $summaries;
+    }
+
     private function get_summary_cache_signature(): string
     {
-        return function_exists('cbdc_data_cache_signature') ? (string) cbdc_data_cache_signature() : '';
+        $core = function_exists('cbdc_data_cache_signature') ? (string) cbdc_data_cache_signature() : '';
+        $wc = function_exists('cbdc_wc_cache_version') ? (string) cbdc_wc_cache_version() : '';
+
+        return md5($core . '|' . $wc);
     }
 
     protected function get_time_sensitive_summary_tabs(): array
     {
-        return (array) apply_filters('cbdc_time_sensitive_summary_tabs', ['transients']);
+        $tabs = ['transients'];
+
+        if ($this->wc_section_available() && function_exists('cbdc_wcc_cleanup_summary')) {
+            $tabs[] = 'wc-customers';
+        }
+
+        return (array) apply_filters('cbdc_time_sensitive_summary_tabs', $tabs);
     }
 
     private function refresh_time_sensitive_tabs(array $tabs): array
@@ -631,6 +853,11 @@ class CBDC_Admin
 
             if ('transients' === $slug) {
                 $tabs[$slug] = $this->get_transients_cleanup_count_and_bytes();
+                continue;
+            }
+
+            if ('wc-customers' === $slug && function_exists('cbdc_wcc_cleanup_summary')) {
+                $tabs[$slug] = (array) cbdc_wcc_cleanup_summary('all');
             }
         }
 
@@ -673,6 +900,10 @@ class CBDC_Admin
         if (is_multisite()) {
             delete_transient('cbdc_dbsize_' . get_current_blog_id());
             wp_cache_delete('cbdc_dbsize_' . get_current_blog_id(), 'transient');
+        }
+
+        if (function_exists('cbdc_flush_wc_cache')) {
+            cbdc_flush_wc_cache();
         }
 
         $this->flush_all_caches();
@@ -727,6 +958,10 @@ class CBDC_Admin
             [$this, 'enhanced_cleanup_transients'],
             [$this, 'enhanced_cleanup_comments'],
             [$this, 'enhanced_cleanup_oembed'],
+            [$this, 'enhanced_cleanup_wc_products'],
+            [$this, 'enhanced_cleanup_wc_orders'],
+            [$this, 'enhanced_cleanup_wc_coupons'],
+            [$this, 'enhanced_cleanup_wc_customers'],
         ];
 
         foreach ($steps as $step) {
@@ -743,6 +978,77 @@ class CBDC_Admin
             add_query_arg('cbdc_notice', $completed ? 'enhanced_cleanup_done' : 'enhanced_cleanup_partial', admin_url('admin.php?page=codingbunny-database-cleaner'))
         );
         exit();
+    }
+
+    protected function enhanced_cleanup_wc_products(): void
+    {
+        if (!$this->wc_section_available() || !function_exists('cbdc_wcp_delete_group')) {
+            return;
+        }
+
+        foreach (cbdc_wcp_summary_groups() as $group_key) {
+            if ($this->enhanced_budget_exhausted()) {
+                return;
+            }
+
+            cbdc_wcp_delete_group($group_key, 'all');
+        }
+    }
+
+    protected function enhanced_cleanup_wc_orders(): void
+    {
+        if (!$this->wc_section_available() || !function_exists('cbdc_wco_delete_group') || !function_exists('cbdc_wco_summary_groups')) {
+            return;
+        }
+
+        $site_ids = function_exists('cbdc_wc_store_site_ids') ? cbdc_wc_store_site_ids('all') : [get_current_blog_id()];
+
+        foreach ($site_ids as $site_id) {
+            $switched = function_exists('cbdc_wc_switch') ? cbdc_wc_switch($site_id) : false;
+            $groups = cbdc_wco_summary_groups();
+
+            if (function_exists('cbdc_wc_restore')) {
+                cbdc_wc_restore($switched);
+            }
+
+            foreach ($groups as $group_key) {
+                if ($this->enhanced_budget_exhausted()) {
+                    return;
+                }
+
+                cbdc_wco_delete_group($group_key, (string) $site_id);
+            }
+        }
+    }
+
+    protected function enhanced_cleanup_wc_coupons(): void
+    {
+        if (!$this->wc_section_available() || !function_exists('cbdc_wccp_delete_group') || !function_exists('cbdc_wccp_summary_groups')) {
+            return;
+        }
+
+        foreach (cbdc_wccp_summary_groups() as $group_key) {
+            if ($this->enhanced_budget_exhausted()) {
+                return;
+            }
+
+            cbdc_wccp_delete_group($group_key, 'all');
+        }
+    }
+
+    protected function enhanced_cleanup_wc_customers(): void
+    {
+        if (!$this->wc_section_available() || !function_exists('cbdc_wcc_delete_group') || !function_exists('cbdc_wcc_summary_groups')) {
+            return;
+        }
+
+        foreach (cbdc_wcc_summary_groups() as $group_key) {
+            if ($this->enhanced_budget_exhausted()) {
+                return;
+            }
+
+            cbdc_wcc_delete_group($group_key, 'all');
+        }
     }
 
     protected function enhanced_cleanup_tables(): void
@@ -1212,7 +1518,7 @@ class CBDC_Admin
 
     private function get_tabs_definition(): array
     {
-        return [
+        $tabs = [
             'tables' => ['label' => __('Tables', 'codingbunny-database-cleaner'), 'icon' => 'dashicons-editor-table'],
             'options' => ['label' => __('Options', 'codingbunny-database-cleaner'), 'icon' => 'dashicons-admin-settings'],
             'posts' => ['label' => __('Posts', 'codingbunny-database-cleaner'), 'icon' => 'dashicons-admin-post'],
@@ -1229,6 +1535,8 @@ class CBDC_Admin
             'action-scheduler-logs' => ['label' => __('Action Scheduler Logs', 'codingbunny-database-cleaner'), 'icon' => 'dashicons-list-view'],
             'oembed' => ['label' => __('oEmbed Cache', 'codingbunny-database-cleaner'), 'icon' => 'dashicons-video-alt3'],
         ];
+
+        return array_merge($tabs, $this->get_wc_tabs_definition());
     }
 
     private function get_auto_clean_map(): array
@@ -1238,7 +1546,20 @@ class CBDC_Admin
             'comments' => ['comments-spam', 'comments-trashed', 'comments-orphan', 'comments-pingbacks', 'comments-trackbacks'],
             'action-scheduler' => ['action-scheduler-complete', 'action-scheduler-failed', 'action-scheduler-canceled'],
             'action-scheduler-logs' => ['action-scheduler-logs-completed', 'action-scheduler-logs-failed', 'action-scheduler-logs-canceled'],
+            'wc-products' => $this->get_wc_auto_clean_types('wc-products', 'cbdc_wcp_summary_groups'),
+            'wc-orders' => $this->get_wc_auto_clean_types('wc-orders', 'cbdc_wco_deletable_groups'),
+            'wc-coupons' => $this->get_wc_auto_clean_types('wc-coupons', 'cbdc_wccp_deletable_groups'),
+            'wc-customers' => $this->get_wc_auto_clean_types('wc-customers', 'cbdc_wcc_deletable_groups'),
         ];
+    }
+
+    private function get_wc_auto_clean_types(string $prefix, string $groups_callback): array
+    {
+        if (function_exists('cbdc_auto_clean_wc_group_types') && function_exists($groups_callback)) {
+            return (array) cbdc_auto_clean_wc_group_types($prefix, (array) call_user_func($groups_callback));
+        }
+
+        return [$prefix];
     }
 
     private function is_auto_clean_active(string $slug): bool
@@ -1263,11 +1584,17 @@ class CBDC_Admin
     {
         $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-        return in_array($tab, self::VALID_TABS, true) ? $tab : 'tables';
+        return in_array($tab, $this->get_valid_tabs(), true) ? $tab : 'tables';
     }
 
     private function resolve_tab_state(string $tab): array
     {
+        $wc_defaults = $this->get_wc_tab_state_defaults();
+
+        if (isset($wc_defaults[$tab])) {
+            return $this->resolve_wc_tab_state($wc_defaults[$tab]);
+        }
+
         $state = $this->get_persisted_state($tab);
 
         // phpcs:disable WordPress.Security.NonceVerification.Recommended
@@ -1346,6 +1673,18 @@ class CBDC_Admin
             case 'oembed':
                 $this->render_oembed_page($orderby, $order, $paged, $status);
                 break;
+            case 'wc-products':
+                $this->render_wc_products_page($orderby, $order, $paged, $status);
+                break;
+            case 'wc-orders':
+                $this->render_wc_orders_page($orderby, $order, $paged, $status);
+                break;
+            case 'wc-coupons':
+                $this->render_wc_coupons_page($orderby, $order, $paged, $status);
+                break;
+            case 'wc-customers':
+                $this->render_wc_customers_page($orderby, $order, $paged, $status);
+                break;
             default:
                 $this->render_tables_page($orderby, $order, $paged, $status);
                 break;
@@ -1407,17 +1746,6 @@ class CBDC_Admin
 					</p>
 				</div>
 			</div>
-			<div class="cbdc-header-right">
-				<p class="cbdc-doc-block">
-					<span class="cbdc-doc-text">
-						<?php esc_html_e('Need help or have questions?', 'codingbunny-database-cleaner'); ?><br />
-						<a class="cbdc-doc-text"
-						   href="https://coding-bunny.com/doc-category/database-cleaner/"
-						   target="_blank"
-						   rel="noopener"><?php esc_html_e('Check our documentation.', 'codingbunny-database-cleaner'); ?></a>
-					</span>
-				</p>
-			</div>
 		</div>
 
 		<div class="cbdc-layout">
@@ -1475,6 +1803,13 @@ class CBDC_Admin
             'This will permanently delete all unused tables, unused options, orphaned meta records, unused cron jobs, completed/failed/canceled Action Scheduler actions and logs, orphan post types, post revisions, auto drafts, trashed posts, expired transients, trashed comments, spam comments, pingbacks, trackbacks, unused term relationships, and all oEmbed caches. This action cannot be undone. Continue?',
             'codingbunny-database-cleaner'
         );
+
+        if ($this->wc_section_available()) {
+            $confirm_text .= ' ' . __(
+                'On this store it also clears expired WooCommerce sessions and transients, expired rate limits and reserved stock, the product leftovers listed in the WooCommerce Products tab (including product revisions, empty drafts, trashed products, spam reviews and orphaned product terms), abandoned checkout drafts, orders already in the trash, the rows and notes left behind by deleted orders, trashed coupons and coupon auto drafts, and the analytics customers and API keys of deleted users. Active carts, failed, cancelled or pending orders, expired or used up coupons and customer accounts are never touched.',
+                'codingbunny-database-cleaner'
+            );
+        }
         ?>
 								<form method="post"
 								      action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
@@ -1497,12 +1832,23 @@ class CBDC_Admin
 					</ul>
 				</div>
 
+				<?php $cbdc_sidebar_group = ''; ?>
 				<?php foreach ($tabs_def as $slug => $def): ?>
 					<?php
+     $cbdc_item_group = isset($def['group']) ? (string) $def['group'] : '';
+
+     if ('' !== $cbdc_item_group && $cbdc_item_group !== $cbdc_sidebar_group): ?>
+					<div class="cbdc-sidebar-group cbdc-sidebar-group--<?php echo esc_attr($cbdc_item_group); ?>">
+						<?php echo $this->get_sidebar_group_icon($cbdc_item_group); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+						<span class="cbdc-sidebar-group-label"><?php echo esc_html($this->get_sidebar_group_label($cbdc_item_group)); ?></span>
+					</div>
+					<?php endif;
+
+     $cbdc_sidebar_group = $cbdc_item_group;
      $tab_count = isset($full_summary[$slug]['count']) ? (int) $full_summary[$slug]['count'] : 0;
      $tab_bytes = isset($full_summary[$slug]['bytes']) ? (int) $full_summary[$slug]['bytes'] : 0;
      ?>
-					<a class="cbdc-sidebar-item<?php echo $tab === $slug ? ' cbdc-sidebar-item--active' : ''; ?>"
+					<a class="cbdc-sidebar-item<?php echo '' !== $cbdc_item_group ? ' cbdc-sidebar-item--' . esc_attr($cbdc_item_group) : ''; ?><?php echo $tab === $slug ? ' cbdc-sidebar-item--active' : ''; ?>"
 					   href="<?php echo esc_url(admin_url('admin.php?page=codingbunny-database-cleaner&tab=' . $slug)); ?>"
 					   aria-current="<?php echo $tab === $slug ? 'page' : 'false'; ?>">
 						<span class="dashicons <?php echo esc_attr($def['icon']); ?>" aria-hidden="true"></span>
