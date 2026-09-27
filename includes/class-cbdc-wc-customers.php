@@ -331,6 +331,10 @@ function cbdc_wcc_preview_meta($user_id)
 
 function cbdc_wcc_groups()
 {
+    if (!cbdc_wcc_available()) {
+        return [];
+    }
+
     $lookup = cbdc_wcc_lookup_group();
 
     if (function_exists('cbdc_wc_residue_mode') && cbdc_wc_residue_mode()) {

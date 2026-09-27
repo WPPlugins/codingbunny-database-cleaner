@@ -68,6 +68,10 @@ function cbdc_wccp_coupon_group($label, $where, $date, $date_type)
 
 function cbdc_wccp_groups()
 {
+    if (!cbdc_wccp_available()) {
+        return [];
+    }
+
     $live = 'p.post_status NOT IN (\'trash\', \'auto-draft\')';
 
     $groups = [

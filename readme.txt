@@ -4,7 +4,7 @@ Tags: database, clean, optimize, performance, schedule
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.1
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -174,6 +174,11 @@ PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these 
 
 == Changelog ==
 
+= 1.5.1 – 09/27/2026 =
+* Fixed: on sites without WooCommerce the plugin no longer queries the columns of tables that do not exist, which caused database errors while WordPress was starting up
+* Fixed: the WooCommerce tabs now build their queries only when a store or its leftover data is actually found
+* Improved: the WooCommerce queries are now assembled when a screen or a cleanup runs, instead of on every request
+
 = 1.5.0 – 09/24/2026 =
 * New: WooCommerce section with four dedicated tabs — Products, Orders, Coupons, and Customers
 * New: Products tab — trashed products, auto drafts, revisions, orphaned variations, unused attributes, orphaned product terms, orphaned product meta, and products without a title, a price, or variations
@@ -282,6 +287,9 @@ PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these 
 * Initial release
 
 == Upgrade Notice ==
+
+= 1.5.1 =
+Recommended for every site without WooCommerce: fixes the database errors reported during WordPress start-up in 1.5.0.
 
 = 1.5.0 =
 Adds a WooCommerce section with tabs for products, orders, coupons, and customers, and keeps every entry counted in a single tab. Back up your database before cleaning, as always.

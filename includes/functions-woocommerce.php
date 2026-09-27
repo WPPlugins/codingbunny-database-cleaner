@@ -286,6 +286,12 @@ function cbdc_wc_installed($refresh = false)
         return $installed = true;
     }
 
+    $cached = cbdc_wc_cache_get('installed');
+
+    if (!$refresh && false !== $cached) {
+        return $installed = (bool) $cached;
+    }
+
     $found = false;
 
     if (!function_exists('get_plugins') && defined('ABSPATH') && file_exists(ABSPATH . 'wp-admin/includes/plugin.php')) {
@@ -306,7 +312,11 @@ function cbdc_wc_installed($refresh = false)
         $found = file_exists(WP_PLUGIN_DIR . '/woocommerce/woocommerce.php');
     }
 
-    return $installed = (bool) apply_filters('cbdc_wc_installed', $found);
+    $installed = (bool) apply_filters('cbdc_wc_installed', $found);
+
+    cbdc_wc_cache_set('installed', $installed ? 1 : 0, HOUR_IN_SECONDS);
+
+    return $installed;
 }
 
 function cbdc_wc_site_has_residue($site_id)

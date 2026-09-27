@@ -14,6 +14,10 @@ function cbdc_wcp_available()
 
 function cbdc_wcp_groups()
 {
+    if (!cbdc_wcp_available()) {
+        return [];
+    }
+
     $post_size = 'LENGTH(p.post_title) + LENGTH(p.post_content) + LENGTH(p.post_excerpt)';
     $comment_size = 'LENGTH(c.comment_content) + LENGTH(c.comment_author) + LENGTH(c.comment_author_email)';
 

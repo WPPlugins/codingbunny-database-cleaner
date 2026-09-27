@@ -32,6 +32,45 @@ function cbdc_wco_quote_date($gmt)
     return "'" . preg_replace('/[^0-9: \-]/', '', (string) $gmt) . "'";
 }
 
+function cbdc_wco_table_name_exists($table)
+{
+    $table = (string) $table;
+
+    if ('' === $table) {
+        return false;
+    }
+
+    $suffix = 'o_table_' . md5($table);
+    $cached = cbdc_wc_cache_get($suffix);
+
+    if (false !== $cached) {
+        return (bool) $cached;
+    }
+
+    global $wpdb;
+
+    $found = (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $exists = $found === $table;
+
+    cbdc_wc_cache_set($suffix, $exists ? 1 : 0, HOUR_IN_SECONDS);
+
+    return $exists;
+}
+
+function cbdc_wco_row_length_for_key($table_key, $alias)
+{
+    if (!cbdc_wc_table_exists($table_key)) {
+        return '0';
+    }
+
+    return cbdc_wco_row_length($alias, cbdc_wc_table($table_key));
+}
+
+function cbdc_wco_length_token($table_key, $alias)
+{
+    return '{len:' . sanitize_key((string) $table_key) . ':' . preg_replace('/[^A-Za-z0-9_]/', '', (string) $alias) . '}';
+}
+
 function cbdc_wco_table_columns($table)
 {
     static $memo = [];
@@ -51,6 +90,10 @@ function cbdc_wco_table_columns($table)
 
     if (is_array($cached)) {
         return $memo[$table] = $cached;
+    }
+
+    if (!cbdc_wco_table_name_exists($table)) {
+        return $memo[$table] = [];
     }
 
     global $wpdb;
@@ -93,7 +136,7 @@ function cbdc_wco_items_length($order_column)
     $parts = [];
 
     if (cbdc_wc_table_exists('order_items')) {
-        $parts[] = '(SELECT COALESCE(SUM(' . cbdc_wco_row_length('cbdc_sz_oi', cbdc_wc_table('order_items')) . '), 0) FROM {order_items} cbdc_sz_oi WHERE cbdc_sz_oi.order_id = ' . $order_column . ')';
+        $parts[] = '(SELECT COALESCE(SUM(' . cbdc_wco_row_length_for_key('order_items', 'cbdc_sz_oi') . '), 0) FROM {order_items} cbdc_sz_oi WHERE cbdc_sz_oi.order_id = ' . $order_column . ')';
 
         if (cbdc_wc_table_exists('order_itemmeta')) {
             $parts[] = '(SELECT COALESCE(SUM(' . cbdc_wco_meta_length('cbdc_sz_im') . '), 0) FROM {order_itemmeta} cbdc_sz_im INNER JOIN {order_items} cbdc_sz_ii ON cbdc_sz_ii.order_item_id = cbdc_sz_im.order_item_id WHERE cbdc_sz_ii.order_id = ' . $order_column . ')';
@@ -106,7 +149,7 @@ function cbdc_wco_items_length($order_column)
 function cbdc_wco_order_size($hpos)
 {
     if ($hpos) {
-        $parts = [cbdc_wco_row_length('o', cbdc_wc_table('orders'))];
+        $parts = [cbdc_wco_row_length_for_key('orders', 'o')];
 
         if (cbdc_wc_table_exists('orders_meta')) {
             $parts[] = '(SELECT COALESCE(SUM(' . cbdc_wco_meta_length('cbdc_sz_om') . '), 0) FROM {orders_meta} cbdc_sz_om WHERE cbdc_sz_om.order_id = o.id)';
@@ -114,7 +157,7 @@ function cbdc_wco_order_size($hpos)
 
         foreach (['order_addresses' => 'cbdc_sz_oa', 'order_operational_data' => 'cbdc_sz_od'] as $table_key => $alias) {
             if (cbdc_wc_table_exists($table_key)) {
-                $parts[] = '(SELECT COALESCE(SUM(' . cbdc_wco_row_length($alias, cbdc_wc_table($table_key)) . '), 0) FROM {' . $table_key . '} ' . $alias . ' WHERE ' . $alias . '.order_id = o.id)';
+                $parts[] = '(SELECT COALESCE(SUM(' . cbdc_wco_row_length_for_key($table_key, $alias) . '), 0) FROM {' . $table_key . '} ' . $alias . ' WHERE ' . $alias . '.order_id = o.id)';
             }
         }
 
@@ -151,7 +194,7 @@ function cbdc_wco_order_group($label, $status, $retention_days)
             'name' => 'CONCAT(\'#\', o.id, \' \', COALESCE(o.billing_email, \'\'))',
             'date' => 'o.date_updated_gmt',
             'date_type' => 'gmt',
-            'size' => cbdc_wco_order_size(true),
+            'size' => '{order_size:hpos}',
             'search' => 'CONCAT(o.id, \' \', COALESCE(o.billing_email, \'\'))',
             'status' => $status,
             'tables' => ['orders'],
@@ -173,7 +216,7 @@ function cbdc_wco_order_group($label, $status, $retention_days)
         'name' => 'CONCAT(\'#\', p.ID)',
         'date' => 'p.post_modified_gmt',
         'date_type' => 'gmt',
-        'size' => cbdc_wco_order_size(false),
+        'size' => '{order_size:posts}',
         'search' => 'CAST(p.ID AS CHAR)',
         'status' => $status,
     ];
@@ -200,15 +243,16 @@ function cbdc_wco_missing_order($column, $both_stores)
 function cbdc_wco_row_group($label, $table_key, $alias, $id_column, $order_column, $name, $extra = [])
 {
     $both_stores = !in_array($table_key, ['orders_meta', 'order_addresses', 'order_operational_data'], true);
-    $missing = cbdc_wco_missing_order($alias . '.' . $order_column, $both_stores);
+    $flag = $both_stores ? '1' : '0';
+    $column = $alias . '.' . $order_column;
 
     return array_merge(
         [
             'label' => $label,
             'kind' => 'row',
-            'size' => cbdc_wco_row_length($alias, cbdc_wc_table($table_key)),
-            'from' => '{' . $table_key . '} ' . $alias . $missing['join'],
-            'where' => $missing['where'],
+            'size' => cbdc_wco_length_token($table_key, $alias),
+            'from' => '{' . $table_key . '} ' . $alias . '{missing_join:' . $column . ':' . $flag . '}',
+            'where' => '{missing_where:' . $column . ':' . $flag . '}',
             'id' => $alias . '.' . $id_column,
             'name' => $name,
             'table' => $table_key,
@@ -221,13 +265,11 @@ function cbdc_wco_row_group($label, $table_key, $alias, $id_column, $order_colum
 
 function cbdc_wco_order_notes_group()
 {
-    $missing = cbdc_wco_missing_order('cn.comment_post_ID', true);
-
     return [
         'label' => __('Order notes without an order', 'codingbunny-database-cleaner'),
         'kind' => 'note',
-        'from' => '{comments} cn' . $missing['join'],
-        'where' => 'cn.comment_type = \'order_note\' AND ' . $missing['where'],
+        'from' => '{comments} cn{missing_join:cn.comment_post_ID:1}',
+        'where' => 'cn.comment_type = \'order_note\' AND {missing_where:cn.comment_post_ID:1}',
         'id' => 'cn.comment_ID',
         'name' => 'CONCAT(\'#\', cn.comment_post_ID, \' \', SUBSTRING(cn.comment_content, 1, 60))',
         'size' => 'LENGTH(cn.comment_content) + LENGTH(cn.comment_author) + (SELECT COALESCE(SUM(LENGTH(cbdc_ncm.meta_key) + LENGTH(cbdc_ncm.meta_value)), 0) FROM {commentmeta} cbdc_ncm WHERE cbdc_ncm.comment_id = cn.comment_ID)',
@@ -335,7 +377,7 @@ function cbdc_wco_leftover_hpos_group()
         'name' => 'CONCAT(\'#\', o.id, \' \', COALESCE(o.billing_email, \'\'))',
         'date' => 'o.date_created_gmt',
         'date_type' => 'gmt',
-        'size' => cbdc_wco_order_size(true),
+        'size' => '{order_size:hpos}',
         'search' => 'CONCAT(o.id, \' \', COALESCE(o.billing_email, \'\'))',
         'tables' => ['orders'],
     ];
@@ -343,13 +385,8 @@ function cbdc_wco_leftover_hpos_group()
 
 function cbdc_wco_leftover_posts_group()
 {
-    $where = 'p.post_type IN (\'shop_order\', \'shop_order_refund\', \'shop_order_placehold\') AND p.post_status <> \'trash\'';
-    $from = '{posts} p';
-
-    if (cbdc_wc_table_exists('orders')) {
-        $from .= ' LEFT JOIN {orders} cbdc_ho ON cbdc_ho.id = p.ID';
-        $where .= ' AND cbdc_ho.id IS NULL';
-    }
+    $where = 'p.post_type IN (\'shop_order\', \'shop_order_refund\', \'shop_order_placehold\') AND p.post_status <> \'trash\' AND {missing_where:p.ID:0}';
+    $from = '{posts} p{missing_join:p.ID:0}';
 
     return [
         'label' => __('Order posts left by WooCommerce', 'codingbunny-database-cleaner'),
@@ -360,7 +397,7 @@ function cbdc_wco_leftover_posts_group()
         'name' => 'CONCAT(\'#\', p.ID, \' \', p.post_type)',
         'date' => 'p.post_date_gmt',
         'date_type' => 'gmt',
-        'size' => cbdc_wco_order_size(false),
+        'size' => '{order_size:posts}',
         'search' => 'CAST(p.ID AS CHAR)',
     ];
 }
@@ -548,6 +585,10 @@ function cbdc_wco_group_converts($key)
 
 function cbdc_wco_groups()
 {
+    if (!cbdc_wco_available()) {
+        return [];
+    }
+
     $retention = cbdc_wc_min_order_age_days();
     $draft_days = max(0, (int) apply_filters('cbdc_wco_draft_age_days', CBDC_WCO_DRAFT_AGE_DAYS));
 
@@ -565,7 +606,7 @@ function cbdc_wco_groups()
             'order_id',
             'CONCAT(\'#\', oi.order_id, \' \', oi.order_item_name)',
             [
-                'size' => cbdc_wco_row_length('oi', cbdc_wc_table('order_items')) . (cbdc_wc_table_exists('order_itemmeta') ? ' + (SELECT COALESCE(SUM(' . cbdc_wco_meta_length('cbdc_sz_im') . '), 0) FROM {order_itemmeta} cbdc_sz_im WHERE cbdc_sz_im.order_item_id = oi.order_item_id)' : ''),
+                'size' => cbdc_wco_length_token('order_items', 'oi') . ' + {itemmeta_sum:oi.order_item_id}',
                 'search' => 'oi.order_item_name',
             ]
         ),
@@ -620,15 +661,7 @@ function cbdc_wco_groups()
         $groups = $residue;
     }
 
-    $groups = (array) apply_filters('cbdc_wco_groups', $groups);
-
-    foreach ($groups as $key => $group) {
-        if (is_array($group) && !empty($group['size'])) {
-            $groups[$key]['size'] = cbdc_wco_resolve_tables($group['size']);
-        }
-    }
-
-    return $groups;
+    return (array) apply_filters('cbdc_wco_groups', $groups);
 }
 
 function cbdc_wco_exclude_from_posts($types)
@@ -719,11 +752,49 @@ function cbdc_wco_table_tokens()
     return $tokens;
 }
 
+function cbdc_wco_resolve_fragments($sql)
+{
+    $sql = (string) $sql;
+
+    if (false === strpos($sql, '{')) {
+        return $sql;
+    }
+
+    $sql = preg_replace_callback('/\{len:([a-z0-9_]+):([A-Za-z0-9_]+)\}/', static function ($m) {
+        return cbdc_wco_row_length_for_key($m[1], $m[2]);
+    }, $sql);
+
+    $sql = preg_replace_callback('/\{order_size:(hpos|posts)\}/', static function ($m) {
+        return cbdc_wco_order_size('hpos' === $m[1]);
+    }, $sql);
+
+    $sql = preg_replace_callback('/\{itemmeta_sum:([A-Za-z0-9_.]+)\}/', static function ($m) {
+        return cbdc_wco_itemmeta_sum($m[1]);
+    }, $sql);
+
+    $sql = preg_replace_callback('/\{missing_(join|where):([A-Za-z0-9_.]+):([01])\}/', static function ($m) {
+        $missing = cbdc_wco_missing_order($m[2], '1' === $m[3]);
+
+        return 'join' === $m[1] ? $missing['join'] : $missing['where'];
+    }, $sql);
+
+    return $sql;
+}
+
+function cbdc_wco_itemmeta_sum($column)
+{
+    if (!cbdc_wc_table_exists('order_itemmeta')) {
+        return '0';
+    }
+
+    return '(SELECT COALESCE(SUM(' . cbdc_wco_meta_length('cbdc_sz_im') . '), 0) FROM {order_itemmeta} cbdc_sz_im WHERE cbdc_sz_im.order_item_id = ' . $column . ')';
+}
+
 function cbdc_wco_resolve_tables($sql)
 {
     $tokens = cbdc_wco_table_tokens();
 
-    return str_replace(array_keys($tokens), array_values($tokens), (string) $sql);
+    return str_replace(array_keys($tokens), array_values($tokens), cbdc_wco_resolve_fragments($sql));
 }
 
 function cbdc_wco_group_available($group_key)
@@ -741,6 +812,15 @@ function cbdc_wco_group_available($group_key)
     }
 
     return true;
+}
+
+function cbdc_wco_group_sql($group)
+{
+    return [
+        'from' => cbdc_wco_resolve_tables($group['from']),
+        'where' => cbdc_wco_resolve_tables($group['where']),
+        'size' => empty($group['size']) ? '' : cbdc_wco_resolve_tables($group['size']),
+    ];
 }
 
 function cbdc_wco_search_where($group, $search)
@@ -773,7 +853,8 @@ function cbdc_wco_count_group($group_key, $site_id, $search = '')
 
     if ($group && cbdc_wco_group_available($group_key)) {
         $extra = cbdc_wco_search_where($group, $search);
-        $sql = 'SELECT COUNT(*) FROM ' . cbdc_wco_resolve_tables($group['from']) . ' WHERE ' . $group['where'] . $extra['sql'];
+        $sql_parts = cbdc_wco_group_sql($group);
+        $sql = 'SELECT COUNT(*) FROM ' . $sql_parts['from'] . ' WHERE ' . $sql_parts['where'] . $extra['sql'];
         $count = (int) (empty($extra['params'])
             ? $wpdb->get_var($sql) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             : $wpdb->get_var($wpdb->prepare($sql, $extra['params']))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -802,7 +883,8 @@ function cbdc_wco_bytes_group($group_key, $site_id)
     $bytes = 0;
 
     if ($group && !empty($group['size']) && cbdc_wco_group_available($group_key)) {
-        $sql = 'SELECT COALESCE(SUM(' . $group['size'] . '), 0) FROM ' . cbdc_wco_resolve_tables($group['from']) . ' WHERE ' . $group['where'];
+        $sql_parts = cbdc_wco_group_sql($group);
+        $sql = 'SELECT COALESCE(SUM(' . $sql_parts['size'] . '), 0) FROM ' . $sql_parts['from'] . ' WHERE ' . $sql_parts['where'];
         $bytes = (int) $wpdb->get_var($sql); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     }
 
@@ -866,16 +948,17 @@ function cbdc_wco_fetch_page($group_key, $site_id, $per_page, $offset, $orderby 
 
     if ($group && cbdc_wco_group_available($group_key)) {
         $extra = cbdc_wco_search_where($group, $search);
+        $sql_parts = cbdc_wco_group_sql($group);
 
         $select = [$group['id'] . ' AS cbdc_id', $group['name'] . ' AS cbdc_name'];
-        $select[] = (empty($group['size']) ? '0' : $group['size']) . ' AS cbdc_size';
+        $select[] = ('' === $sql_parts['size'] ? '0' : $sql_parts['size']) . ' AS cbdc_size';
         $select[] = (empty($group['date']) ? 'NULL' : $group['date']) . ' AS cbdc_date';
 
         $sql =
             'SELECT ' . implode(', ', $select) .
-            ' FROM ' . cbdc_wco_resolve_tables($group['from']) .
-            ' WHERE ' . $group['where'] . $extra['sql'] .
-            cbdc_wco_order_by($group, $orderby, $order) .
+            ' FROM ' . $sql_parts['from'] .
+            ' WHERE ' . $sql_parts['where'] . $extra['sql'] .
+            cbdc_wco_order_by(array_merge($group, ['size' => $sql_parts['size']]), $orderby, $order) .
             ' LIMIT %d OFFSET %d';
 
         $params = array_merge($extra['params'], [$per_page, $offset]);
@@ -914,9 +997,10 @@ function cbdc_wco_filter_ids($group_key, array $ids)
 
     foreach (array_chunk($ids, max(1, (int) CBDC_WC_LOOKUP_CHUNK)) as $chunk) {
         $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
+        $sql_parts = cbdc_wco_group_sql($group);
         $sql =
-            'SELECT DISTINCT ' . $group['id'] . ' AS cbdc_id FROM ' . cbdc_wco_resolve_tables($group['from']) .
-            ' WHERE ' . $group['where'] . ' AND ' . $group['id'] . ' IN (' . $placeholders . ')';
+            'SELECT DISTINCT ' . $group['id'] . ' AS cbdc_id FROM ' . $sql_parts['from'] .
+            ' WHERE ' . $sql_parts['where'] . ' AND ' . $group['id'] . ' IN (' . $placeholders . ')';
 
         foreach ((array) $wpdb->get_col($wpdb->prepare($sql, $chunk)) as $id) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $valid[] = (int) $id;
