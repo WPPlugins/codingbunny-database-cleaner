@@ -4,7 +4,7 @@ Tags: database, clean, optimize, performance, schedule
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.1
-Stable tag: 1.5.1
+Stable tag: 1.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -173,6 +173,9 @@ Yes. When a store is detected the plugin adds a WooCommerce section with four ta
 PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these requirements the plugin will not load and will tell you why, leaving the rest of your site untouched.
 
 == Changelog ==
+
+= 1.5.2 – 09/29/2026 =
+* Improved: added recognition for additional plugins
 
 = 1.5.1 – 09/27/2026 =
 * Fixed: on sites without WooCommerce the plugin no longer queries the columns of tables that do not exist, which caused database errors while WordPress was starting up

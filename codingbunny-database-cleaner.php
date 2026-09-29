@@ -2,7 +2,7 @@
 /**
  * Plugin Name: CodingBunny Database Cleaner
  * Description: User-friendly tool to inspect, clean and optimize your WordPress database.
- * Version:     1.5.1
+ * Version:     1.5.2
  * Requires at least: 6.2
  * Requires PHP: 8.2
  * Author:      CodingBunny
@@ -20,7 +20,7 @@ define('CBDC_PLUGIN_FILE', __FILE__);
 define('CBDC_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('CBDC_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('CBDC_PLUGIN_BASENAME', plugin_basename(__FILE__));
-define('CBDC_PLUGIN_VERSION', '1.5.1');
+define('CBDC_PLUGIN_VERSION', '1.5.2');
 define('CBDC_MIN_PHP', '8.2');
 define('CBDC_MIN_WP', '6.2');
 
@@ -226,5 +226,28 @@ function cbdc_boot(): void
     $admin->run();
 }
 
+function cbdc_sponsor_url(): string
+{
+    return (string) apply_filters('cbdc_sponsor_url', 'https://github.com/sponsors/CodingBunnyDev');
+}
+
+function cbdc_plugin_row_meta(array $links, string $file): array
+{
+    if (CBDC_PLUGIN_BASENAME !== $file) {
+        return $links;
+    }
+
+    $url = cbdc_sponsor_url();
+
+    if ('' === $url) {
+        return $links;
+    }
+
+    $links[] = '<a href="' . esc_url($url) . '" target="_blank" rel="noopener">' . esc_html__('Sponsor this plugin', 'codingbunny-database-cleaner') . '</a>';
+
+    return $links;
+}
+
+add_filter('plugin_row_meta', 'cbdc_plugin_row_meta', 10, 2);
 add_action('init', 'cbdc_load_textdomain');
 add_action('plugins_loaded', 'cbdc_boot');

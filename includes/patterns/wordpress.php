@@ -86,6 +86,7 @@ return [
     'image_default_align' => 'WordPress',
     'image_default_link_type' => 'WordPress',
     'image_default_size' => 'WordPress',
+	'infinite_scrolling' => 'WordPress',
     'instagram' => 'WordPress',
     'large_size_h' => 'WordPress',
     'large_size_w' => 'WordPress',

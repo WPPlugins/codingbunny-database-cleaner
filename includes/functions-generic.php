@@ -24,6 +24,7 @@ defined('CBDC_SLUG_VARIANT_SUFFIXES') || define('CBDC_SLUG_VARIANT_SUFFIXES', [
 require_once __DIR__ . '/integrations/as.php';
 require_once __DIR__ . '/integrations/edd.php';
 require_once __DIR__ . '/integrations/freemius.php';
+require_once __DIR__ . '/integrations/softaculous.php';
 
 function cbdc_get_patterns_version()
 {
@@ -626,8 +627,22 @@ function cbdc_is_external_tool_active($label, $context = [], &$hosts = null)
     if ('softaculous' === $label_lc) {
         foreach ($active_plugins as $basename) {
             if (false !== strpos(strtolower((string) $basename), 'softaculous')) {
+                if (null !== $hosts) {
+                    $hosts = cbdc_get_softaculous_host_plugins();
+                }
+
                 return true;
             }
+        }
+
+        $softaculous_hosts = cbdc_get_softaculous_host_plugins();
+
+        if (!empty($softaculous_hosts)) {
+            if (null !== $hosts) {
+                $hosts = $softaculous_hosts;
+            }
+
+            return true;
         }
 
         return false;
@@ -712,6 +727,14 @@ function cbdc_is_origin_installed($label, $context = [])
 
         if ('freemius' === $label_lc) {
             foreach (cbdc_get_freemius_host_plugins() as $host) {
+                if (cbdc_is_label_installed($host)) {
+                    return true;
+                }
+            }
+        }
+
+        if ('softaculous' === $label_lc) {
+            foreach (cbdc_get_softaculous_host_plugins() as $host) {
                 if (cbdc_is_label_installed($host)) {
                     return true;
                 }
@@ -1126,6 +1149,15 @@ function cbdc_guess_origin_details_compute($needle, $type = 'table', $raw_value 
         }
     }
 
+    $hosts_from_softaculous = cbdc_softaculous_resolve_hosts_from_needle($needle_lc);
+
+    if (!empty($hosts_from_softaculous)) {
+        return [
+            'origins' => array_values(array_unique(array_merge($hosts_from_softaculous, ['Softaculous']))),
+            'patterns' => [0 === strpos($needle_lc, 'softwp_') ? 'softwp_' : 'softaculous_'],
+        ];
+    }
+
     $hosts_from_freemius = cbdc_freemius_resolve_hosts_from_needle($needle_lc, $raw_value);
 
     if (!empty($hosts_from_freemius)) {
@@ -1238,6 +1270,14 @@ function cbdc_guess_origin_details_compute($needle, $type = 'table', $raw_value 
                     if ('' !== $host_from_needle && !in_array($host_from_needle, $origins_matched, true)) {
                         $origins_matched[] = $host_from_needle;
                     }
+                }
+            }
+        }
+
+        if ('softaculous' === $orig_lc) {
+            foreach (cbdc_softaculous_resolve_hosts_from_needle($needle_lc) ?: cbdc_get_softaculous_host_plugins() as $host) {
+                if (!in_array($host, $origins_matched, true)) {
+                    $origins_matched[] = $host;
                 }
             }
         }

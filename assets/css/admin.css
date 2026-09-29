@@ -220,7 +220,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 16px;
+    padding: 18px 16px 8px;
     margin: 0;
     color: var(--cbdc-secondary);
     font-size: var(--cbdc-small-text);
@@ -228,6 +228,7 @@
     line-height: 1.4;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -655,6 +656,31 @@ input[type="number"],
 
 .cbdc-doc-text a {
     color: var(--cbdc-secondary);
+}
+
+.cbdc-sponsor {
+    margin: 8px 0 0;
+    text-align: right;
+}
+
+.cbdc-sponsor-link {
+    align-items: center;
+    color: var(--cbdc-secondary);
+    display: inline-flex;
+    gap: 4px;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.cbdc-sponsor-link:hover,
+.cbdc-sponsor-link:focus {
+    color: var(--cbdc-white);
+}
+
+.cbdc-sponsor-link .dashicons {
+    font-size: 14px;
+    height: 14px;
+    width: 14px;
 }
 
 .cbdc-version {

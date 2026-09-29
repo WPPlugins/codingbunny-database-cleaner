@@ -13,7 +13,10 @@ return [
 'onetap_' => ['name' => 'Accessibility Widget by OneTap – Easy One-Click Accessibility Toolbar', 'slug' => 'accessibility-onetap'],
 
 // === ACPT === *
-'acpt_' => ['name' => 'ACPT Lite', 'slug' => 'acpt-lite'],
+'acpt_' => [
+['name' => 'ACPT Lite', 'slug' => 'acpt-lite'],
+['name' => 'ACPT', 'slug' => 'acpt'],
+],
 
 // === ActiveCampaign – The autonomous marketing platform === *
 'activecampaign' => ['name' => 'ActiveCampaign – The autonomous marketing platform', 'slug' => 'activecampaign-subscription-forms'],
@@ -126,7 +129,10 @@ return [
 // === AI === *
 'ai-' => ['name' => 'AI', 'slug' => 'ai'],
 'ai_' => ['name' => 'AI', 'slug' => 'ai'],
-'wpai_' => ['name' => 'AI', 'slug' => 'ai'],
+'wpai_' => [
+['name' => 'AI', 'slug' => 'ai'],
+['name' => 'WP All Import', 'slug' => 'wp-all-import'],
+],
 
 // === AI Agent by SiteGround === *
 'sg_ai_' => ['name' => 'AI Agent by SiteGround', 'slug' => 'sg-ai-studio'],
@@ -439,6 +445,14 @@ return [
 // === ElementsKit Elementor Addon ===
 'elementskit-lite_' => 'ElementsKit Elementor Addon',
 
+// === Enable Media Replace === *
+'emr_' => ['name' => 'Enable Media Replace', 'slug' => 'enable-media-replace'],
+'emr-' => ['name' => 'Enable Media Replace', 'slug' => 'enable-media-replace'],
+'enable-media-replace' => ['name' => 'Enable Media Replace', 'slug' => 'enable-media-replace'],
+'enable_media_replace_' => ['name' => 'Enable Media Replace', 'slug' => 'enable-media-replace'],
+'enable-media-replace-' => ['name' => 'Enable Media Replace', 'slug' => 'enable-media-replace'],
+'EnableMediaReplace-' => ['name' => 'Enable Media Replace', 'slug' => 'enable-media-replace'],
+
 // === Essential Addons for Elementor ===
 'eael_' => ['name' => 'Essential Addons for Elementor', 'slug' => 'essential-addons-for-elementor-lite'],
 'essential_addons_' => ['name' => 'Essential Addons for Elementor', 'slug' => 'essential-addons-for-elementor-lite'],
@@ -511,6 +525,13 @@ return [
 'forminator_' => ['name' => 'Forminator', 'slug' => 'forminator'],
 'frmt_' => ['name' => 'Forminator', 'slug' => 'forminator'],
 'widget_forminator_' => ['name' => 'Forminator', 'slug' => 'forminator'],
+
+// === FormLayer === *
+'formlayer_' => ['name' => 'FormLayer', 'slug' => 'formlayer'],
+'formlayer-' => ['name' => 'FormLayer', 'slug' => 'formlayer'],
+
+'formlayer_pro_' => ['name' => 'FormLayer Pro', 'slug' => 'formlayer-pro'],
+'formlayer-pro' => ['name' => 'FormLayer Pro', 'slug' => 'formlayer-pro'],
 
 // === Freemius ===
 'freemius' => 'Freemius',
@@ -1106,7 +1127,8 @@ return [
 'socialsnap_' => 'Social Snap',
 
 // === Softaculous ===
-'softaculous' => 'Softaculous',
+'softaculous_' => ['name' => 'Softaculous', 'slug' => 'softaculous'],
+'softwp_'      => ['name' => 'SoftWP', 'slug' => 'softwp'],
 
 // === Stackable === *
 'stackable' => ['name' => 'Stackable', 'slug' => 'stackable-ultimate-gutenberg-blocks'],
@@ -1294,7 +1316,10 @@ return [
 'ibx_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
 'pmxi_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
 'wp_all_import_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
-'wpai_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
+'wpai_' => [
+['name' => 'AI', 'slug' => 'ai'],
+['name' => 'WP All Import', 'slug' => 'wp-all-import'],
+],
 
 // === WP Armour - Honeypot Anti Spam ===
 '_wpa_' => 'WP Armour - Honeypot Anti Spam',

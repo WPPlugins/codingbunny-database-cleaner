@@ -198,6 +198,18 @@ trait CBDC_Admin_Report
                     </p>
                 </div>
             </div>
+            <?php $cbdc_sponsor_url = function_exists('cbdc_sponsor_url') ? cbdc_sponsor_url() : ''; ?>
+            <?php if ('' !== $cbdc_sponsor_url): ?>
+                <div class="cbdc-header-right">
+                    <a class="cbdc-sponsor-link"
+                       href="<?php echo esc_url($cbdc_sponsor_url); ?>"
+                       target="_blank"
+                       rel="noopener">
+                        <span class="dashicons dashicons-heart" aria-hidden="true"></span>
+                        <?php esc_html_e('Love this plugin? Support the development', 'codingbunny-database-cleaner'); ?>
+                    </a>
+                </div>
+            <?php endif; ?>
         </div>
 
         <div class="cbdc-pf-report-columns">
