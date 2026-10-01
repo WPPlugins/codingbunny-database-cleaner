@@ -575,6 +575,31 @@ function cbdc_get_protected_option_prefixes()
     return (array) apply_filters('cbdc_protected_option_prefixes', ['theme_mods_', 'widget_', '_transient_', '_site_transient_']);
 }
 
+function cbdc_theme_mods_option_slug($name)
+{
+    $name = (string) $name;
+    $prefix = 'theme_mods_';
+
+    if (0 !== strpos($name, $prefix)) {
+        return '';
+    }
+
+    return mb_strtolower(substr($name, strlen($prefix)), 'UTF-8');
+}
+
+function cbdc_theme_mods_option_is_protected($name, $site_id = 0)
+{
+    $slug = cbdc_theme_mods_option_slug($name);
+
+    if ('' === $slug) {
+        return true;
+    }
+
+    $protected = !function_exists('cbdc_theme_slug_is_installed') || cbdc_theme_slug_is_installed($slug);
+
+    return (bool) apply_filters('cbdc_theme_mods_option_is_protected', $protected, $name, $slug, (int) $site_id);
+}
+
 function cbdc_is_protected_option($name, $site_id = 0)
 {
     $name = (string) $name;
@@ -588,9 +613,17 @@ function cbdc_is_protected_option($name, $site_id = 0)
     }
 
     foreach (cbdc_get_protected_option_prefixes() as $prefix) {
-        if ('' !== $prefix && 0 === strpos($name, (string) $prefix)) {
-            return true;
+        $prefix = (string) $prefix;
+
+        if ('' === $prefix || 0 !== strpos($name, $prefix)) {
+            continue;
         }
+
+        if ('theme_mods_' === $prefix && !cbdc_theme_mods_option_is_protected($name, $site_id)) {
+            continue;
+        }
+
+        return true;
     }
 
     return (bool) apply_filters('cbdc_is_protected_option', false, $name, $site_id);
@@ -1498,8 +1531,18 @@ trait CBDC_Admin_Options
 
     protected function get_unused_options_count()
     {
-        $counts = $this->get_options_tab_counts('all', '');
-        return isset($counts['not-used']) ? (int) $counts['not-used'] : 0;
+        $cache_suffix = 'unused_deletable_' . (int) get_current_blog_id();
+        $cached = cbdc_options_cache_get($cache_suffix);
+
+        if (is_array($cached) && isset($cached['count'])) {
+            return (int) $cached['count'];
+        }
+
+        $count = count($this->collect_deletable_unused_options());
+
+        cbdc_options_cache_set($cache_suffix, ['count' => $count]);
+
+        return $count;
     }
 
     protected function collect_deletable_unused_options()

@@ -23,6 +23,48 @@ if (!defined('CBDC_INSIGHT_TRANSIENT')) {
     define('CBDC_INSIGHT_TRANSIENT', 'cbdc_insight_cache_v2');
 }
 
+if (!function_exists('cbdc_data_cache_signature')) {
+    function cbdc_data_cache_signature($refresh = false)
+    {
+        static $signature = null;
+
+        if (!$refresh && null !== $signature) {
+            return $signature;
+        }
+
+        $parts = [];
+
+        $versions = [
+            'cbdc_tables_cache_version',
+            'cbdc_options_cache_version',
+            'cbdc_postmeta_cache_version',
+            'cbdc_usermeta_cache_version',
+            'cbdc_termmeta_cache_version',
+            'cbdc_commentmeta_cache_version',
+            'cbdc_transients_cache_version',
+            'cbdc_cron_cache_version',
+            'cbdc_as_cache_version',
+            'cbdc_as_log_cache_version',
+            'cbdc_posttypes_cache_version',
+            'cbdc_posts_cache_version',
+            'cbdc_comments_cache_version',
+            'cbdc_term_relationships_cache_version',
+            'cbdc_oembed_cache_version',
+            'cbdc_get_origin_cache_version',
+        ];
+
+        foreach ($versions as $fn) {
+            $parts[] = function_exists($fn) ? (string) $fn() : '0';
+        }
+
+        $parts[] = is_multisite() ? (string) get_current_blog_id() : '0';
+
+        $signature = md5(implode('|', $parts));
+
+        return $signature;
+    }
+}
+
 trait CBDC_Admin_Helpers
 {
     private static $cbdc_state_cache = [];
@@ -143,7 +185,7 @@ trait CBDC_Admin_Helpers
         delete_site_transient(CBDC_SUMMARY_TRANSIENT);
         delete_site_transient(CBDC_INSIGHT_TRANSIENT);
 
-        $flush_functions = [
+        $flush_functions = function_exists('cbdc_data_cache_flushers') ? (array) cbdc_data_cache_flushers() : [
             'cbdc_flush_tables_cache',
             'cbdc_flush_options_cache',
             'cbdc_flush_transients_cache',
@@ -165,6 +207,10 @@ trait CBDC_Admin_Helpers
             if (function_exists($fn)) {
                 $fn();
             }
+        }
+
+        if (function_exists('cbdc_data_cache_signature')) {
+            cbdc_data_cache_signature(true);
         }
 
         if (function_exists('wp_cache_supports') && wp_cache_supports('flush_group')) {

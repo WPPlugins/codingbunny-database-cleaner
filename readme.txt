@@ -1,10 +1,11 @@
 === CodingBunny Database Cleaner ===
 Contributors: codingbunny
 Tags: database, clean, optimize, performance, schedule
+Donate link: https://github.com/sponsors/CodingBunnyDev
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.1
-Stable tag: 1.5.2
+Stable tag: 1.5.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -110,6 +111,8 @@ The plugin attempts to detect the likely origin of database entries — such as 
 * Preview the stored value of options, meta keys, transients, and scheduled actions before deleting them
 * Safety confirmations and nonce protection for all actions
 * Counts refresh automatically when the database changes, when a plugin or theme is activated or removed, and after every cleanup
+* Recognition of the custom fields, post types and taxonomies created with Advanced Custom Fields, Secure Custom Fields and JetEngine
+* Recognition of the post types and taxonomies registered in code by a plugin or by your theme
 * Option to contribute detection corrections
 
 == Learn More ==
@@ -158,7 +161,7 @@ No. Deleted data cannot be automatically restored. Always create a backup before
 Yes. You can clean individual subsites or the entire network. Network-wide operations require network administrator permissions.
 
 = How does detection work? =
-The plugin matches database entries against known patterns to identify their likely origin (plugin, theme, or core). Users can submit corrections to improve accuracy.
+The plugin matches database entries against known patterns to identify their likely origin (plugin, theme, or core). Custom fields and custom post types are a special case, because their names are chosen by whoever created them rather than by the plugin: for Advanced Custom Fields, Secure Custom Fields and JetEngine the plugin reads the definitions stored in your own database instead of guessing from the name, and for the post types and taxonomies registered in code it records which plugin or theme registered them. Users can submit corrections to improve accuracy.
 
 = Is it suitable for large databases? =
 Yes. Counting, filtering, and sorting are performed by the database itself rather than in PHP, results are paginated, and deletions run in batches within a time budget. For very large databases, running the full cleanup more than once is normal: each run continues where the previous one stopped.
@@ -173,6 +176,22 @@ Yes. When a store is detected the plugin adds a WooCommerce section with four ta
 PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these requirements the plugin will not load and will tell you why, leaving the rest of your site untouched.
 
 == Changelog ==
+
+= 1.5.3 – 10/01/2026 =
+* New: custom fields created with Advanced Custom Fields or Secure Custom Fields are now attributed to the plugin instead of being reported as unknown, including the fields registered in code, the values stored on users, terms and options pages, and the post types and taxonomies created from their interface
+* New: the same recognition for JetEngine — its custom post types, taxonomies and meta fields are read from its own definitions instead of being guessed from the name, which could attribute them to an unrelated plugin
+* New: post types and taxonomies registered in code, by a plugin or by your theme, are now attributed to whoever registered them, and keep that attribution even after that plugin or theme has been removed
+* Fixed: the settings left behind by a deleted theme (theme_mods_) were reported as unused but could not be removed; they can now be deleted, while the settings of the active theme and of any theme still installed stay protected
+* Fixed: the Unused relationships filter counted the orphaned rows but did not list them, so the number and the table disagreed; both now use the same query
+* Fixed: in the Products tab the unused product attributes could not be removed and were reported as still in use, because the query that checks each row again failed on MySQL
+* Fixed: attribute values left behind by an attribute that had already been deleted can now be removed; before, WordPress refused them because their taxonomy no longer exists
+* Fixed: the detected origins were kept until the plugin version changed, so a newly recognised field or plugin only showed up later; any cleanup now refreshes them
+* Improved: a theme that is installed but not currently active is now recognised as installed, so the entries that belong to it are no longer reported as unused
+* Improved: the "Delete unused options" button now counts only the options that can actually be removed, so the number always matches what the cleanup deletes
+* Improved: the counts are refreshed automatically when a theme is installed or deleted, as already happens for plugins
+* Improved: every cleanup now refreshes the same set of caches, so counts and detected origins can no longer fall out of step with each other
+* Improved: scheduled cleanups left over from features that no longer exist are now removed from the WordPress cron, instead of staying there for good
+* Improved: added recognition for additional plugins
 
 = 1.5.2 – 09/29/2026 =
 * Improved: added recognition for additional plugins
@@ -290,6 +309,9 @@ PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these 
 * Initial release
 
 == Upgrade Notice ==
+
+= 1.5.3 =
+Custom fields and post types made with ACF, Secure Custom Fields or JetEngine are no longer reported as unknown, unused product attributes and leftover settings of deleted themes can finally be removed, and the counters now match what the cleanup actually deletes.
 
 = 1.5.1 =
 Recommended for every site without WooCommerce: fixes the database errors reported during WordPress start-up in 1.5.0.

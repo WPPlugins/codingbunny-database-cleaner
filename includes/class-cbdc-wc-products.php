@@ -104,7 +104,7 @@ function cbdc_wcp_unused_attributes_sql()
         return '';
     }
 
-    return ' UNION ALL SELECT 0 - at.attribute_id AS uid, at.attribute_label AS uname, LENGTH(at.attribute_label) + LENGTH(at.attribute_name) AS usize, CONCAT(\'pa_\', at.attribute_name) AS utax FROM {attribute_taxonomies} at LEFT JOIN {term_taxonomy} cbdc_att ON cbdc_att.taxonomy = CONCAT(\'pa_\', at.attribute_name) WHERE cbdc_att.term_taxonomy_id IS NULL';
+    return ' UNION ALL SELECT (0 - CAST(at.attribute_id AS SIGNED)) AS uid, at.attribute_label AS uname, LENGTH(at.attribute_label) + LENGTH(at.attribute_name) AS usize, CONCAT(\'pa_\', at.attribute_name) AS utax FROM {attribute_taxonomies} at LEFT JOIN {term_taxonomy} cbdc_att ON cbdc_att.taxonomy = CONCAT(\'pa_\', at.attribute_name) WHERE cbdc_att.term_taxonomy_id IS NULL';
 }
 
 function cbdc_wcp_product_meta_keys()
@@ -833,15 +833,71 @@ function cbdc_wcp_term_taxonomies(array $term_ids)
     $map = [];
 
     foreach ($rows as $row) {
-        $map[(int) $row['term_id']] = (string) $row['taxonomy'];
+        $term_id = (int) $row['term_id'];
+        $taxonomy = (string) $row['taxonomy'];
+
+        if (isset($map[$term_id]) && 0 !== strpos($taxonomy, 'pa_')) {
+            continue;
+        }
+
+        $map[$term_id] = $taxonomy;
     }
 
     return $map;
 }
 
+function cbdc_wcp_delete_term_rows($term_id, $taxonomy)
+{
+    global $wpdb;
+
+    $term_id = (int) $term_id;
+    $taxonomy = (string) $taxonomy;
+
+    if ($term_id <= 0 || '' === $taxonomy || !is_object($wpdb)) {
+        return false;
+    }
+
+    $tt_id = (int) $wpdb->get_var($wpdb->prepare('SELECT term_taxonomy_id FROM ' . $wpdb->term_taxonomy . ' WHERE term_id = %d AND taxonomy = %s', $term_id, $taxonomy)); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+    if ($tt_id <= 0) {
+        return false;
+    }
+
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->term_relationships . ' WHERE term_taxonomy_id = %d', $tt_id)); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $removed = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->term_taxonomy . ' WHERE term_taxonomy_id = %d', $tt_id)); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+    if (!is_numeric($removed) || (int) $removed <= 0) {
+        return false;
+    }
+
+    $remaining = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->term_taxonomy . ' WHERE term_id = %d', $term_id)); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+    if (0 === $remaining) {
+        $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->termmeta . ' WHERE term_id = %d', $term_id)); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->terms . ' WHERE term_id = %d', $term_id)); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    }
+
+    if (function_exists('wp_cache_delete')) {
+        wp_cache_delete($term_id, 'terms');
+        wp_cache_delete($term_id, 'term_meta');
+        wp_cache_delete($tt_id, 'term_taxonomy');
+    }
+
+    if (function_exists('delete_option')) {
+        delete_option($taxonomy . '_children');
+    }
+
+    return true;
+}
+
+function cbdc_wcp_taxonomy_is_registered($taxonomy)
+{
+    return function_exists('taxonomy_exists') ? (bool) taxonomy_exists((string) $taxonomy) : false;
+}
+
 function cbdc_wcp_delete_terms(array $term_ids)
 {
-    if (empty($term_ids) || !function_exists('wp_delete_term')) {
+    if (empty($term_ids)) {
         return 0;
     }
 
@@ -854,9 +910,16 @@ function cbdc_wcp_delete_terms(array $term_ids)
             continue;
         }
 
-        $result = wp_delete_term($term_id, $taxonomy);
+        if (cbdc_wcp_taxonomy_is_registered($taxonomy) && function_exists('wp_delete_term')) {
+            $result = wp_delete_term($term_id, $taxonomy);
 
-        if (true === $result) {
+            if (true === $result) {
+                $deleted++;
+                continue;
+            }
+        }
+
+        if (cbdc_wcp_delete_term_rows($term_id, $taxonomy)) {
             $deleted++;
             continue;
         }

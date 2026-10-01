@@ -11,6 +11,7 @@ defined('CBDC_CROCOBLOCK_SUITE') || define('CBDC_CROCOBLOCK_SUITE', [
 	['name' => 'JetElements Dynamic Data', 'slug' => 'jet-elements-dynamic-data'],
     ['name' => 'JetEngine', 'slug' => 'jet-engine'],
     ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+	['name' => 'JetGeo', 'slug' => 'jet-geo'],
     ['name' => 'JetMenu', 'slug' => 'jet-menu'],
     ['name' => 'JetMessenger', 'slug' => 'jet-messenger'],
     ['name' => 'JetPopup', 'slug' => 'jet-popup'],
@@ -94,6 +95,10 @@ return [
     '_jf_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
     'jfb-' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
     'jfb_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+	
+    /** ================= JetGeo ================= */
+    'jet_geo_' => ['name' => 'JetGeo', 'slug' => 'jet-geo'],
+    'jet-geo-' => ['name' => 'JetGeo', 'slug' => 'jet-geo'],
 
     /** ================= JetMenu ================= */
     'jet_menu_' => ['name' => 'JetMenu', 'slug' => 'jet-menu'],

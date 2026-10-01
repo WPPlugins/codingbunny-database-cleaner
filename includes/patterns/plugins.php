@@ -386,9 +386,22 @@ return [
 // === Custom Post Type UI ===
 'cptui_' => ['name' => 'Custom Post Type UI', 'slug' => 'custom-post-type-ui'],
 
+// === Database for Contact Form 7, WPforms, Elementor forms === *
+'nf3_forms' => ['name' => 'Database for Contact Form 7, WPforms, Elementor forms', 'slug' => 'contact-form-entries'],
+'nf3_forms_' => ['name' => 'Database for Contact Form 7, WPforms, Elementor forms', 'slug' => 'contact-form-entries'],
+'vx-' => ['name' => 'Database for Contact Form 7, WPforms, Elementor forms', 'slug' => 'contact-form-entries'],
+'vx_' => ['name' => 'Database for Contact Form 7, WPforms, Elementor forms', 'slug' => 'contact-form-entries'],
+'vxcf_' => ['name' => 'Database for Contact Form 7, WPforms, Elementor forms', 'slug' => 'contact-form-entries'],
+
 // === Defender Security ===
 'defender_' => ['name' => 'Defender Security', 'slug' => 'defender-security'],
 'wpdef_' => ['name' => 'Defender Security', 'slug' => 'defender-security'],
+
+// === Deposits & Partial Payments for WooCommerce === *
+'_awcdp_' => ['name' => 'Deposits & Partial Payments for WooCommerce', 'slug' => 'deposits-partial-payments-for-woocommerce'],
+'awcdp' => ['name' => 'Deposits & Partial Payments for WooCommerce', 'slug' => 'deposits-partial-payments-for-woocommerce'],
+'awcdp_' => ['name' => 'Deposits & Partial Payments for WooCommerce', 'slug' => 'deposits-partial-payments-for-woocommerce'],
+'awcdp-' => ['name' => 'Deposits & Partial Payments for WooCommerce', 'slug' => 'deposits-partial-payments-for-woocommerce'],
 
 // === Disable Comments ===
 'disable_comment_' => ['name' => 'Disable Comments', 'slug' => 'disable-comments'],
@@ -798,7 +811,12 @@ return [
 'widget_ngg-' => ['name' => 'NextGEN Gallery', 'slug' => 'nextgen-gallery'],
 
 // === Ninja Forms ===
+'nf_' => ['name' => 'Ninja Forms', 'slug' => 'ninja-forms'],
+'nf-' => ['name' => 'Ninja Forms', 'slug' => 'ninja-forms'],
+'nf3_' => ['name' => 'Ninja Forms', 'slug' => 'ninja-forms'],
 'ninja_forms_' => ['name' => 'Ninja Forms', 'slug' => 'ninja-forms'],
+'ninja-forms-' => ['name' => 'Ninja Forms', 'slug' => 'ninja-forms'],
+'ninjaforms_' => ['name' => 'Ninja Forms', 'slug' => 'ninja-forms'],
 
 // === Ninja Tables – Easy Data Table Builder ===
 '_ninja_tables_' => ['name' => 'Ninja Tables – Easy Data Table Builder', 'slug' => 'ninja-tables'],
@@ -1334,6 +1352,9 @@ return [
 'cerber_' => ['name' => 'WP Cerber', 'slug' => 'wp-cerber'],
 'wp_cerber_' => ['name' => 'WP Cerber', 'slug' => 'wp-cerber'],
 
+// === WP Contact Form Zoho Pro ===cf7-zoho-pro
+'vxcf_zoho_' => ['name' => 'WP Contact Form Zoho Pro', 'slug' => 'cf7-zoho-pro'],
+
 // === WP Content Pilot ===
 'wcp_' => 'WP Content Pilot',
 
@@ -1460,6 +1481,4 @@ return [
 // === Zendesk Chat ===
 'zopim_' => 'Zendesk Chat',
 
-// === Zoho CRM ===
-'zoho_' => 'Zoho CRM',
 ];

@@ -1150,6 +1150,108 @@ function cbdc_term_relationships_count_unused_by_taxonomy($site_id, $search = ''
     return cbdc_term_relationships_count_by_taxonomies($site_id, cbdc_term_relationships_get_unused_taxonomies($site_id, $search), $search);
 }
 
+function cbdc_term_relationships_unused_where($site_id, $search = '')
+{
+    global $wpdb;
+
+    $site_id = (int) $site_id;
+    $orphan = cbdc_term_relationships_orphan_where($site_id);
+    $branches = [$orphan['sql']];
+    $params = $orphan['params'];
+
+    $taxonomies = cbdc_term_relationships_cap_list(cbdc_term_relationships_get_unused_taxonomies($site_id, $search));
+
+    if (!empty($taxonomies)) {
+        $placeholders = implode(',', array_fill(0, count($taxonomies), '%s'));
+        $branch = 'tt.taxonomy IN (' . $placeholders . ')';
+        $branch_params = array_map('strval', $taxonomies);
+        $exclusion = cbdc_term_relationships_exclusion();
+
+        if ('' !== $exclusion['sql']) {
+            $branch = '( ' . $branch . ' AND ' . $exclusion['sql'] . ' )';
+            $branch_params = array_merge($branch_params, $exclusion['params']);
+        }
+
+        $branches[] = $branch;
+        $params = array_merge($params, $branch_params);
+    }
+
+    $parts = ['( ' . implode(' OR ', $branches) . ' )'];
+    $search = sanitize_text_field((string) $search);
+
+    if ('' !== $search) {
+        $like = '%' . $wpdb->esc_like($search) . '%';
+        $parts[] = '(tt.taxonomy LIKE %s OR t.name LIKE %s OR t.slug LIKE %s)';
+        $params = array_merge($params, [$like, $like, $like]);
+    }
+
+    return ['sql' => implode(' AND ', $parts), 'params' => $params];
+}
+
+function cbdc_term_relationships_count_unused($site_id, $search = '')
+{
+    $site_id = (int) $site_id;
+    $search = sanitize_text_field((string) $search);
+    $cache_suffix = 'unused_all_count_' . $site_id . '_' . md5($search);
+    $cached = cbdc_term_relationships_cache_get($cache_suffix);
+
+    if (false !== $cached) {
+        return (int) $cached;
+    }
+
+    global $wpdb;
+
+    $switched = cbdc_term_relationships_switch($site_id);
+
+    $where = cbdc_term_relationships_unused_where($site_id, $search);
+
+    $sql =
+        'SELECT COUNT(*) FROM ' .
+        $wpdb->term_relationships .
+        ' tr LEFT JOIN ' .
+        $wpdb->term_taxonomy .
+        ' tt ON tr.term_taxonomy_id = tt.term_taxonomy_id LEFT JOIN ' .
+        $wpdb->terms .
+        ' t ON tt.term_id = t.term_id LEFT JOIN ' .
+        $wpdb->posts .
+        ' p ON tr.object_id = p.ID WHERE ' .
+        $where['sql'];
+
+    $count = empty($where['params']) ? (int) $wpdb->get_var($sql) : (int) $wpdb->get_var($wpdb->prepare($sql, $where['params'])); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+    cbdc_term_relationships_restore($switched);
+
+    cbdc_term_relationships_cache_set($cache_suffix, $count);
+
+    return $count;
+}
+
+function cbdc_term_relationships_fetch_unused_page($site_id, $limit, $offset, $orderby, $order, $search = '')
+{
+    global $wpdb;
+
+    $site_id = (int) $site_id;
+    $switched = cbdc_term_relationships_switch($site_id);
+
+    $where = cbdc_term_relationships_unused_where($site_id, $search);
+    $params = array_merge($where['params'], [max(1, (int) $limit), max(0, (int) $offset)]);
+
+    $sql =
+        cbdc_tr_select_fragment() .
+        ' WHERE ' .
+        $where['sql'] .
+        ' ORDER BY ' .
+        cbdc_term_relationships_resolve_order($orderby, $order) .
+        ', tr.object_id ASC, tr.term_taxonomy_id ASC LIMIT %d OFFSET %d';
+
+    $rows = (array) $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+    $wpdb->flush();
+    cbdc_term_relationships_restore($switched);
+
+    return $rows;
+}
+
 function cbdc_term_relationships_resolve_order($orderby, $order)
 {
     $map = [
@@ -1758,7 +1860,7 @@ trait CBDC_Admin_Term_Relationships
                 $count = cbdc_term_relationships_count_orphans($site_id, $search);
                 break;
             case 'not-used':
-                $count = cbdc_term_relationships_count_unused_by_taxonomy($site_id, $search) + cbdc_term_relationships_count_orphans($site_id, $search);
+                $count = cbdc_term_relationships_count_unused($site_id, $search);
                 break;
             case 'unknown':
                 $buckets = cbdc_term_relationships_classify_taxonomies($site_id, $search);
@@ -2068,7 +2170,7 @@ trait CBDC_Admin_Term_Relationships
         }
 
         if ('not-used' === $filter) {
-            return cbdc_term_relationships_fetch_unused_by_taxonomy_page($site_id, $limit, $offset, $orderby, $order, $search);
+            return cbdc_term_relationships_fetch_unused_page($site_id, $limit, $offset, $orderby, $order, $search);
         }
 
         if ('unknown' === $filter || 'used' === $filter) {

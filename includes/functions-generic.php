@@ -25,6 +25,8 @@ require_once __DIR__ . '/integrations/as.php';
 require_once __DIR__ . '/integrations/edd.php';
 require_once __DIR__ . '/integrations/freemius.php';
 require_once __DIR__ . '/integrations/softaculous.php';
+require_once __DIR__ . '/integrations/acf.php';
+require_once __DIR__ . '/integrations/jetengine.php';
 
 function cbdc_get_patterns_version()
 {
@@ -553,6 +555,122 @@ function cbdc_get_active_theme_info()
     return $info;
 }
 
+function cbdc_get_themes_dir_fingerprint()
+{
+    static $fingerprint = null;
+
+    if (null !== $fingerprint) {
+        return $fingerprint;
+    }
+
+    if (!function_exists('get_theme_root')) {
+        return $fingerprint = '0';
+    }
+
+    $root = get_theme_root();
+
+    if (!is_string($root) || '' === $root || !is_dir($root)) {
+        return $fingerprint = '0';
+    }
+
+    $mtime = filemtime($root);
+
+    return $fingerprint = false !== $mtime ? (string) $mtime : '0';
+}
+
+function cbdc_get_installed_themes_info()
+{
+    static $memo = null;
+
+    if (null !== $memo) {
+        return $memo;
+    }
+
+    $active = cbdc_get_active_theme_info();
+    $info = ['slugs' => [], 'names' => [], 'slug_to_name' => []];
+
+    foreach ([$active['stylesheet'], $active['template']] as $active_slug) {
+        if ('' === (string) $active_slug) {
+            continue;
+        }
+
+        $info['slugs'][$active_slug] = true;
+        $info['slugs'][sanitize_title($active_slug)] = true;
+
+        if ('' !== $active['name']) {
+            $info['slug_to_name'][$active_slug] = $active['name'];
+            $info['slug_to_name'][sanitize_title($active_slug)] = $active['name'];
+        }
+    }
+
+    if ('' !== $active['name']) {
+        $info['names'][$active['name_lc']] = true;
+        $info['names'][$active['name_slug']] = true;
+    }
+
+    if (!function_exists('wp_get_themes')) {
+        return $memo = $info;
+    }
+
+    $cache_key = 'cbdc_installed_themes_' . md5((string) cbdc_get_themes_dir_fingerprint());
+    $cached = wp_cache_get($cache_key, 'cbdc');
+
+    if (is_array($cached) && isset($cached['slugs'], $cached['names'], $cached['slug_to_name'])) {
+        return $memo = $cached;
+    }
+
+    $themes = wp_get_themes(['errors' => null]);
+
+    if (!is_array($themes)) {
+        $themes = [];
+    }
+
+    foreach ($themes as $stylesheet => $theme) {
+        $name = is_object($theme) && method_exists($theme, 'get') ? (string) $theme->get('Name') : '';
+        $slugs = [mb_strtolower((string) $stylesheet, 'UTF-8')];
+
+        if (is_object($theme) && method_exists($theme, 'get_template')) {
+            $slugs[] = mb_strtolower((string) $theme->get_template(), 'UTF-8');
+        }
+
+        foreach ($slugs as $slug) {
+            if ('' === $slug) {
+                continue;
+            }
+
+            $info['slugs'][$slug] = true;
+            $info['slugs'][sanitize_title($slug)] = true;
+
+            if ('' !== $name && !isset($info['slug_to_name'][$slug])) {
+                $info['slug_to_name'][$slug] = $name;
+                $info['slug_to_name'][sanitize_title($slug)] = $name;
+            }
+        }
+
+        if ('' !== $name) {
+            $info['names'][mb_strtolower($name, 'UTF-8')] = true;
+            $info['names'][sanitize_title($name)] = true;
+        }
+    }
+
+    wp_cache_set($cache_key, $info, 'cbdc', HOUR_IN_SECONDS);
+
+    return $memo = $info;
+}
+
+function cbdc_theme_slug_is_installed($slug)
+{
+    $slug = mb_strtolower(trim((string) $slug), 'UTF-8');
+
+    if ('' === $slug) {
+        return false;
+    }
+
+    $themes = cbdc_get_installed_themes_info();
+
+    return isset($themes['slugs'][$slug]) || isset($themes['slugs'][sanitize_title($slug)]);
+}
+
 function cbdc_is_label_installed($label)
 {
     if (empty($label)) {
@@ -598,6 +716,16 @@ function cbdc_is_label_installed($label)
                 $result = true;
             }
         }
+    }
+
+    if (!$result) {
+        $themes = cbdc_get_installed_themes_info();
+
+        $result =
+            isset($themes['slugs'][$label_lc]) ||
+            isset($themes['slugs'][$label_slug]) ||
+            isset($themes['names'][$label_lc]) ||
+            isset($themes['names'][$label_slug]);
     }
 
     return $memo[$memo_key] = $result;
@@ -896,12 +1024,20 @@ function cbdc_resolve_theme_name_from_slug_lc(string $slug_lc): string
 
     $theme = cbdc_get_active_theme_info();
 
-    if ('' === $theme['name']) {
-        return '';
+    if ('' !== $theme['name'] && ($slug_lc === $theme['stylesheet'] || $slug_lc === $theme['template'])) {
+        return $theme['name'];
     }
 
-    if ($slug_lc === $theme['stylesheet'] || $slug_lc === $theme['template']) {
-        return $theme['name'];
+    $themes = cbdc_get_installed_themes_info();
+
+    if (isset($themes['slug_to_name'][$slug_lc])) {
+        return (string) $themes['slug_to_name'][$slug_lc];
+    }
+
+    $slug_sanitized = sanitize_title($slug_lc);
+
+    if (isset($themes['slug_to_name'][$slug_sanitized])) {
+        return (string) $themes['slug_to_name'][$slug_sanitized];
     }
 
     return '';
@@ -1024,7 +1160,9 @@ function cbdc_get_origin_cache_version()
             '|' .
             $theme['stylesheet'] .
             '|' .
-            cbdc_get_plugins_dir_fingerprint()
+            cbdc_get_plugins_dir_fingerprint() .
+            '|' .
+            cbdc_get_themes_dir_fingerprint()
     );
 }
 
@@ -1047,6 +1185,15 @@ function &cbdc_origin_memo()
     }
 
     return $memo;
+}
+
+function cbdc_flush_origin_memo()
+{
+    $memo = &cbdc_origin_memo();
+    $memo = [];
+    cbdc_origin_memo_dirty(false);
+
+    delete_transient(cbdc_origin_memo_cache_key());
 }
 
 function cbdc_origin_memo_dirty($set = null)
@@ -1147,6 +1294,24 @@ function cbdc_guess_origin_details_compute($needle, $type = 'table', $raw_value 
                 }
             }
         }
+    }
+
+    $from_acf = function_exists('cbdc_acf_resolve_from_needle') ? cbdc_acf_resolve_from_needle($needle_lc, $type) : [];
+
+    if (!empty($from_acf['origins'])) {
+        return $from_acf;
+    }
+
+    $from_jet = function_exists('cbdc_jet_resolve_from_needle') ? cbdc_jet_resolve_from_needle($needle_lc, $type) : [];
+
+    if (!empty($from_jet['origins'])) {
+        return $from_jet;
+    }
+
+    $from_registry = cbdc_object_registry_resolve_from_needle($needle_lc, $type);
+
+    if (!empty($from_registry['origins'])) {
+        return $from_registry;
     }
 
     $hosts_from_softaculous = cbdc_softaculous_resolve_hosts_from_needle($needle_lc);
@@ -1525,6 +1690,8 @@ function cbdc_data_cache_flushers()
         'cbdc_flush_term_relationships_cache',
         'cbdc_flush_oembed_cache',
         'cbdc_flush_wc_cache',
+        'cbdc_flush_origin_memo',
+        'cbdc_flush_object_registry',
     ]);
 }
 
@@ -1661,3 +1828,282 @@ function cbdc_maybe_flush_on_environment_change()
     return true;
 }
 add_action('admin_init', 'cbdc_maybe_flush_on_environment_change', 5);
+
+function cbdc_object_registry_option()
+{
+    return (string) apply_filters('cbdc_object_registry_option', 'cbdc_object_registry');
+}
+
+function cbdc_object_registry_max()
+{
+    return max(10, (int) apply_filters('cbdc_object_registry_max', 500));
+}
+
+function cbdc_object_registry_read($refresh = false)
+{
+    static $registry = null;
+
+    if (!$refresh && null !== $registry) {
+        return $registry;
+    }
+
+    $stored = get_option(cbdc_object_registry_option(), []);
+
+    if (!is_array($stored)) {
+        $stored = [];
+    }
+
+    return $registry = [
+        'version' => isset($stored['version']) ? (string) $stored['version'] : '',
+        'post_type' => isset($stored['post_type']) && is_array($stored['post_type']) ? $stored['post_type'] : [],
+        'taxonomy' => isset($stored['taxonomy']) && is_array($stored['taxonomy']) ? $stored['taxonomy'] : [],
+    ];
+}
+
+function cbdc_object_registry_pending(array $entries = null)
+{
+    static $pending = [];
+
+    if (null !== $entries) {
+        $pending = $entries;
+    }
+
+    return $pending;
+}
+
+function cbdc_object_registry_origin_for_file($file)
+{
+    $file = wp_normalize_path((string) $file);
+
+    if ('' === $file) {
+        return [];
+    }
+
+    $roots = [];
+
+    if (defined('WPMU_PLUGIN_DIR')) {
+        $roots[] = ['path' => wp_normalize_path(WPMU_PLUGIN_DIR), 'kind' => 'mu-plugin'];
+    }
+
+    if (defined('WP_PLUGIN_DIR')) {
+        $roots[] = ['path' => wp_normalize_path(WP_PLUGIN_DIR), 'kind' => 'plugin'];
+    }
+
+    if (function_exists('get_theme_root')) {
+        $roots[] = ['path' => wp_normalize_path((string) get_theme_root()), 'kind' => 'theme'];
+    }
+
+    foreach ($roots as $root) {
+        if ('' === $root['path'] || 0 !== strpos($file, trailingslashit($root['path']))) {
+            continue;
+        }
+
+        $relative = ltrim(substr($file, strlen(trailingslashit($root['path']))), '/');
+        $slug = mb_strtolower((string) strtok($relative, '/'), 'UTF-8');
+
+        if ('' === $slug) {
+            continue;
+        }
+
+        if ('plugin' === $root['kind'] || 'mu-plugin' === $root['kind']) {
+            $name = function_exists('cbdc_resolve_display_name_from_slug_lc') ? cbdc_resolve_display_name_from_slug_lc(preg_replace('/\.php$/', '', $slug)) : '';
+
+            return ['origin' => '' !== $name ? $name : ucwords(str_replace(['-', '_'], ' ', preg_replace('/\.php$/', '', $slug))), 'slug' => preg_replace('/\.php$/', '', $slug)];
+        }
+
+        $name = function_exists('cbdc_resolve_theme_name_from_slug_lc') ? cbdc_resolve_theme_name_from_slug_lc($slug) : '';
+
+        return ['origin' => '' !== $name ? $name : ucwords(str_replace(['-', '_'], ' ', $slug)), 'slug' => $slug];
+    }
+
+    if (defined('ABSPATH') && 0 === strpos($file, wp_normalize_path(ABSPATH))) {
+        return ['origin' => 'WordPress core', 'slug' => ''];
+    }
+
+    return [];
+}
+
+function cbdc_object_registry_caller()
+{
+    if (!function_exists('debug_backtrace')) {
+        return [];
+    }
+
+    $frames = debug_backtrace(defined('DEBUG_BACKTRACE_IGNORE_ARGS') ? DEBUG_BACKTRACE_IGNORE_ARGS : 0);
+    $self = wp_normalize_path(__FILE__);
+
+    foreach ((array) $frames as $frame) {
+        $file = isset($frame['file']) ? wp_normalize_path((string) $frame['file']) : '';
+
+        if ('' === $file || $file === $self) {
+            continue;
+        }
+
+        if (false !== strpos($file, '/wp-includes/') || false !== strpos($file, '/wp-admin/')) {
+            continue;
+        }
+
+        $origin = cbdc_object_registry_origin_for_file($file);
+
+        if (!empty($origin['origin'])) {
+            return $origin;
+        }
+    }
+
+    return [];
+}
+
+function cbdc_object_registry_record($kind, $slug)
+{
+    $slug = mb_strtolower(trim((string) $slug), 'UTF-8');
+
+    if ('' === $slug) {
+        return;
+    }
+
+    $origin = cbdc_object_registry_caller();
+
+    if (empty($origin['origin'])) {
+        return;
+    }
+
+    $pending = cbdc_object_registry_pending();
+    $pending[(string) $kind][$slug] = ['origin' => (string) $origin['origin'], 'slug' => (string) (isset($origin['slug']) ? $origin['slug'] : ''), 'seen' => time()];
+
+    cbdc_object_registry_pending($pending);
+}
+
+function cbdc_object_registry_record_post_type($post_type)
+{
+    cbdc_object_registry_record('post_type', $post_type);
+}
+
+function cbdc_object_registry_record_taxonomy($taxonomy)
+{
+    cbdc_object_registry_record('taxonomy', $taxonomy);
+}
+
+function cbdc_object_registry_trim(array $entries)
+{
+    $max = cbdc_object_registry_max();
+
+    if (count($entries) <= $max) {
+        return $entries;
+    }
+
+    uasort($entries, static function ($a, $b) {
+        return (int) (isset($b['seen']) ? $b['seen'] : 0) <=> (int) (isset($a['seen']) ? $a['seen'] : 0);
+    });
+
+    return array_slice($entries, 0, $max, true);
+}
+
+function cbdc_object_registry_persist()
+{
+    $pending = cbdc_object_registry_pending();
+
+    if (empty($pending)) {
+        return false;
+    }
+
+    $registry = cbdc_object_registry_read();
+    $version = function_exists('cbdc_get_origin_cache_version') ? (string) cbdc_get_origin_cache_version() : '';
+
+    foreach (['post_type', 'taxonomy'] as $kind) {
+        if (empty($pending[$kind])) {
+            continue;
+        }
+
+        $registry[$kind] = cbdc_object_registry_trim(array_merge($registry[$kind], $pending[$kind]));
+    }
+
+    $registry['version'] = $version;
+
+    update_option(cbdc_object_registry_option(), $registry, false);
+    cbdc_object_registry_pending([]);
+    cbdc_object_registry_read(true);
+
+    return true;
+}
+
+function cbdc_object_registry_needs_refresh()
+{
+    if (!is_admin()) {
+        return false;
+    }
+
+    $registry = cbdc_object_registry_read();
+    $version = function_exists('cbdc_get_origin_cache_version') ? (string) cbdc_get_origin_cache_version() : '';
+
+    return $registry['version'] !== $version;
+}
+
+function cbdc_object_registry_hooks()
+{
+    if (!cbdc_object_registry_needs_refresh()) {
+        return false;
+    }
+
+    add_action('registered_post_type', 'cbdc_object_registry_record_post_type', 10, 1);
+    add_action('registered_taxonomy', 'cbdc_object_registry_record_taxonomy', 10, 1);
+    add_action('wp_loaded', 'cbdc_object_registry_persist', 100);
+
+    return true;
+}
+add_action('setup_theme', 'cbdc_object_registry_hooks', 1);
+
+function cbdc_flush_object_registry()
+{
+    $registry = cbdc_object_registry_read(true);
+
+    if ('' === (string) $registry['version']) {
+        return false;
+    }
+
+    $registry['version'] = '';
+
+    update_option(cbdc_object_registry_option(), $registry, false);
+    cbdc_object_registry_read(true);
+
+    return true;
+}
+
+function cbdc_object_registry_lookup($kind, $slug)
+{
+    $slug = mb_strtolower(trim((string) $slug), 'UTF-8');
+    $kind = (string) $kind;
+
+    if ('' === $slug) {
+        return [];
+    }
+
+    $registry = cbdc_object_registry_read();
+    $pending = cbdc_object_registry_pending();
+
+    if (isset($pending[$kind][$slug])) {
+        return $pending[$kind][$slug];
+    }
+
+    return isset($registry[$kind][$slug]) ? $registry[$kind][$slug] : [];
+}
+
+function cbdc_object_registry_resolve_from_needle($needle, $type = '')
+{
+    $type = (string) $type;
+
+    if ('posttype' === $type) {
+        $kind = 'post_type';
+    } elseif ('term_relationship' === $type) {
+        $kind = 'taxonomy';
+    } else {
+        return [];
+    }
+
+    $entry = cbdc_object_registry_lookup($kind, $needle);
+
+    if (empty($entry['origin'])) {
+        return [];
+    }
+
+    return ['origins' => [(string) $entry['origin']], 'patterns' => ['registered-in-code']];
+}
