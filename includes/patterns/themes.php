@@ -7,6 +7,7 @@ return [
     'avia_' => 'Enfold',
     'blocksy_' => ['name' => 'Blocksy', 'slug' => 'blocksy'],
     'blocksy-' => ['name' => 'Blocksy', 'slug' => 'blocksy'],
+	'blc_products_wish_list' => ['name' => 'Blocksy', 'slug' => 'blocksy'],
     'ct_' => ['name' => 'Blocksy', 'slug' => 'blocksy'],
     'ct-' => ['name' => 'Blocksy', 'slug' => 'blocksy'],
     'etheme_' => 'XStore',

@@ -5,7 +5,7 @@ Donate link: https://github.com/sponsors/CodingBunnyDev
 Requires at least: 6.2
 Requires PHP: 8.2
 Tested up to: 7.1
-Stable tag: 1.5.3
+Stable tag: 1.5.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -176,6 +176,9 @@ Yes. When a store is detected the plugin adds a WooCommerce section with four ta
 PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these requirements the plugin will not load and will tell you why, leaving the rest of your site untouched.
 
 == Changelog ==
+
+= 1.5.4 – 10/28/2026 =
+* Improved: added recognition for additional plugins
 
 = 1.5.3 – 10/01/2026 =
 * New: custom fields created with Advanced Custom Fields or Secure Custom Fields are now attributed to the plugin instead of being reported as unknown, including the fields registered in code, the values stored on users, terms and options pages, and the post types and taxonomies created from their interface

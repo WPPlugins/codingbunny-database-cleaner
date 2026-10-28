@@ -93,6 +93,7 @@ return [
     'jet_form_builder_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
     'jet-form-builder' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
     '_jf_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
+	'_jfb_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
     'jfb-' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
     'jfb_' => ['name' => 'JetFormBuilder', 'slug' => 'jetformbuilder'],
 	

@@ -7,6 +7,7 @@ return [
     '_edit_lock' => 'WordPress',
     '_encloseme' => 'WordPress',
     '_menu_item_' => 'WordPress',
+	'_new_email' => 'WordPress',
     '_oembed_' => 'WordPress',
     '_pingme' => 'WordPress',
     '_thumbnail_id' => 'WordPress',

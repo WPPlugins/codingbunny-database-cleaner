@@ -163,6 +163,7 @@ return [
     '_total_sales' => ['name' => 'WooCommerce', 'slug' => 'woocommerce'],
     '_transaction_' => ['name' => 'WooCommerce', 'slug' => 'woocommerce'],
     '_used_by' => ['name' => 'WooCommerce', 'slug' => 'woocommerce'],
+	'_upsell_' => ['name' => 'WooCommerce', 'slug' => 'woocommerce'],
     '_variation_description' => ['name' => 'WooCommerce', 'slug' => 'woocommerce'],
     '_view_order' => ['name' => 'WooCommerce', 'slug' => 'woocommerce'],
     '_virtual' => ['name' => 'WooCommerce', 'slug' => 'woocommerce'],

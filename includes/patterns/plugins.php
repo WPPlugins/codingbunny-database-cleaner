@@ -745,6 +745,9 @@ return [
 'mc4wp' => 'MC4WP: Mailchimp for WordPress',
 'mc4wp_' => 'MC4WP: Mailchimp for WordPress',
 
+// === Media Library Helper — Bulk edit image ALT, caption & description === *
+'cdxn_mlh_' => ['name' => 'Media Library Helper — Bulk edit image ALT, caption & description', 'slug' => 'media-library-helper'],
+
 // === MemberPress ===
 'memberpress_' => 'MemberPress',
 'mepr_' => 'MemberPress',
