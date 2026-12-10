@@ -4,8 +4,8 @@ Tags: database, clean, optimize, performance, schedule
 Donate link: https://github.com/sponsors/CodingBunnyDev
 Requires at least: 6.2
 Requires PHP: 8.2
-Tested up to: 7.1
-Stable tag: 1.5.4
+Tested up to: 7.2
+Stable tag: 1.5.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -176,6 +176,11 @@ Yes. When a store is detected the plugin adds a WooCommerce section with four ta
 PHP 8.2 or later and WordPress 6.2 or later. If your server does not meet these requirements the plugin will not load and will tell you why, leaving the rest of your site untouched.
 
 == Changelog ==
+
+= 1.5.5 – 12/10/2026 =
+* Improved: added recognition for additional plugins
+* Improved: compatibility with WordPress 7.2
+* Fix: fix compatibility with PHP 8.5
 
 = 1.5.4 – 10/28/2026 =
 * Improved: added recognition for additional plugins

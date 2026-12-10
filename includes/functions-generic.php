@@ -36,17 +36,15 @@ function cbdc_get_patterns_version()
         return $version;
     }
 
-    $parts = [defined('CBDC_PLUGIN_VERSION') ? (string) CBDC_PLUGIN_VERSION : '0'];
+    $parts = [defined('CBDC_PLUGIN_VERSION') ? (string) CBDC_PLUGIN_VERSION : '0', 'merged-keys-2'];
 
     if (is_dir(CBDC_PATTERNS_DIR)) {
         $mtime = filemtime(CBDC_PATTERNS_DIR);
         $parts[] = false !== $mtime ? (string) $mtime : '0';
 
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            foreach ((array) glob(CBDC_PATTERNS_DIR . '*.php') as $file) {
-                $file_mtime = filemtime($file);
-                $parts[] = basename($file) . ':' . (false !== $file_mtime ? $file_mtime : '0');
-            }
+        foreach ((array) glob(CBDC_PATTERNS_DIR . '*.php') as $file) {
+            $file_mtime = filemtime($file);
+            $parts[] = basename($file) . ':' . (false !== $file_mtime ? $file_mtime : '0') . ':' . (int) filesize($file);
         }
     }
 
@@ -94,16 +92,286 @@ function cbdc_get_recognition_patterns()
             continue;
         }
 
-        $maybe = include $file;
+        $maybe = cbdc_read_pattern_file($file);
 
-        if (is_array($maybe)) {
-            $patterns = array_merge($patterns, $maybe);
+        if (!empty($maybe)) {
+            $patterns = cbdc_merge_pattern_sets($patterns, $maybe);
         }
     }
 
     set_site_transient($transient_key, ['version' => $version, 'patterns' => $patterns], CBDC_PATTERNS_CACHE_TTL);
 
     return $cache = $patterns;
+}
+
+function cbdc_read_pattern_file($file): array
+{
+    $data = include $file;
+
+    if (!is_array($data)) {
+        return [];
+    }
+
+    $source = file_get_contents($file); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+
+    if (false === $source || !preg_match('/=>/', $source)) {
+        return $data;
+    }
+
+    try {
+        $entries = cbdc_parse_pattern_source($source);
+    } catch (\Throwable $e) {
+        $entries = null;
+    }
+
+    if (null === $entries) {
+        return $data;
+    }
+
+    $merged = [];
+
+    foreach ($entries as [$key, $label]) {
+        if (!is_string($key) && !is_int($key)) {
+            continue;
+        }
+
+        $merged[$key] = array_key_exists($key, $merged) ? cbdc_merge_pattern_labels($merged[$key], $label) : $label;
+    }
+
+    foreach ($data as $key => $label) {
+        if (!array_key_exists($key, $merged)) {
+            $merged[$key] = $label;
+        }
+    }
+
+    return $merged;
+}
+
+function cbdc_parse_pattern_source(string $source): ?array
+{
+    $tokens = [];
+
+    foreach (token_get_all($source) as $t) {
+        if (is_array($t) && in_array($t[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG, T_CLOSE_TAG, T_INLINE_HTML], true)) {
+            continue;
+        }
+
+        $tokens[] = $t;
+    }
+
+    $n = count($tokens);
+    $pos = null;
+
+    for ($i = $n - 1; $i >= 0; $i--) {
+        if (is_array($tokens[$i]) && T_RETURN === $tokens[$i][0]) {
+            $pos = $i + 1;
+            break;
+        }
+    }
+
+    if (null === $pos) {
+        return null;
+    }
+
+    $result = cbdc_parse_pattern_array($tokens, $pos, true);
+
+    return null === $result ? null : $result[0];
+}
+
+function cbdc_parse_pattern_array(array $tokens, int &$pos, bool $keep_pairs = false): ?array
+{
+    $open = $tokens[$pos] ?? null;
+
+    if ('[' === $open) {
+        $close = ']';
+        $pos++;
+    } elseif (is_array($open) && T_ARRAY === $open[0] && '(' === ($tokens[$pos + 1] ?? null)) {
+        $close = ')';
+        $pos += 2;
+    } else {
+        return null;
+    }
+
+    $pairs = [];
+    $list = [];
+    $n = count($tokens);
+
+    while ($pos < $n) {
+        if ($close === $tokens[$pos]) {
+            $pos++;
+
+            return [$keep_pairs ? $pairs : $list];
+        }
+
+        $first = cbdc_parse_pattern_value($tokens, $pos);
+
+        if (null === $first) {
+            return null;
+        }
+
+        if (is_array($tokens[$pos] ?? null) && T_DOUBLE_ARROW === $tokens[$pos][0]) {
+            $pos++;
+            $second = cbdc_parse_pattern_value($tokens, $pos);
+
+            if (null === $second) {
+                return null;
+            }
+
+            $key = is_bool($first[0]) || null === $first[0] ? (int) $first[0] : $first[0];
+
+            if (!is_int($key) && !is_string($key)) {
+                return null;
+            }
+
+            $pairs[] = [$key, $second[0]];
+            $list[$key] = $second[0];
+        } else {
+            $pairs[] = [count($list), $first[0]];
+            $list[] = $first[0];
+        }
+
+        if (',' === ($tokens[$pos] ?? null)) {
+            $pos++;
+        } elseif ($close !== ($tokens[$pos] ?? null)) {
+            return null;
+        }
+    }
+
+    return null;
+}
+
+function cbdc_parse_pattern_value(array $tokens, int &$pos): ?array
+{
+    $value = cbdc_parse_pattern_scalar($tokens, $pos);
+
+    if (null === $value) {
+        return null;
+    }
+
+    while ('.' === ($tokens[$pos] ?? null)) {
+        $pos++;
+        $next = cbdc_parse_pattern_scalar($tokens, $pos);
+
+        if (null === $next || !is_scalar($value[0]) || !is_scalar($next[0])) {
+            return null;
+        }
+
+        $value = [(string) $value[0] . (string) $next[0]];
+    }
+
+    return $value;
+}
+
+function cbdc_parse_pattern_scalar(array $tokens, int &$pos): ?array
+{
+    $t = $tokens[$pos] ?? null;
+
+    if (null === $t) {
+        return null;
+    }
+
+    if ('[' === $t || (is_array($t) && T_ARRAY === $t[0])) {
+        return cbdc_parse_pattern_array($tokens, $pos);
+    }
+
+    if ('-' === $t && is_array($tokens[$pos + 1] ?? null) && in_array($tokens[$pos + 1][0], [T_LNUMBER, T_DNUMBER], true)) {
+        $pos++;
+        $number = cbdc_parse_pattern_scalar($tokens, $pos);
+
+        return null === $number ? null : [-$number[0]];
+    }
+
+    if (!is_array($t)) {
+        return null;
+    }
+
+    $pos++;
+
+    switch ($t[0]) {
+        case T_CONSTANT_ENCAPSED_STRING:
+            $quote = $t[1][0];
+            $body = substr($t[1], 1, -1);
+
+            return ['"' === $quote ? stripcslashes($body) : str_replace(["\\'", '\\\\'], ["'", '\\'], $body)];
+        case T_LNUMBER:
+            return [(int) $t[1]];
+        case T_DNUMBER:
+            return [(float) $t[1]];
+        case T_STRING:
+            $lc = strtolower($t[1]);
+
+            if ('true' === $lc || 'false' === $lc) {
+                return ['true' === $lc];
+            }
+
+            if ('null' === $lc) {
+                return [null];
+            }
+
+            if (T_DOUBLE_COLON === ($tokens[$pos][0] ?? null)) {
+                return null;
+            }
+
+            return defined($t[1]) ? [constant($t[1])] : null;
+    }
+
+    if (defined('T_NAME_FULLY_QUALIFIED') && T_NAME_FULLY_QUALIFIED === $t[0]) {
+        $name = ltrim($t[1], '\\');
+
+        return defined($name) ? [constant($name)] : null;
+    }
+
+    return null;
+}
+
+function cbdc_merge_pattern_sets(array $patterns, array $incoming): array
+{
+    foreach ($incoming as $key => $label) {
+        $patterns[$key] = array_key_exists($key, $patterns) ? cbdc_merge_pattern_labels($patterns[$key], $label) : $label;
+    }
+
+    return $patterns;
+}
+
+function cbdc_merge_pattern_labels($existing, $incoming)
+{
+    $merged = [];
+
+    foreach (array_merge(cbdc_normalize_pattern_entry($existing), cbdc_normalize_pattern_entry($incoming)) as $entry) {
+        $name = trim((string) $entry['name']);
+
+        if ('' === $name) {
+            continue;
+        }
+
+        $slug = !empty($entry['slug']) ? (string) $entry['slug'] : '';
+        $id = mb_strtolower($name, 'UTF-8');
+
+        if (isset($merged[$id])) {
+            $kept_slug = $merged[$id]['slug'] ?? '';
+
+            if ('' === $slug || mb_strtolower($kept_slug, 'UTF-8') === mb_strtolower($slug, 'UTF-8')) {
+                continue;
+            }
+
+            if ('' === $kept_slug) {
+                $merged[$id]['slug'] = $slug;
+                continue;
+            }
+
+            $id .= '|' . mb_strtolower($slug, 'UTF-8');
+
+            if (isset($merged[$id])) {
+                continue;
+            }
+        }
+
+        $merged[$id] = '' !== $slug ? ['name' => $name, 'slug' => $slug] : ['name' => $name];
+    }
+
+    $merged = array_values($merged);
+
+    return 1 === count($merged) ? $merged[0] : $merged;
 }
 
 function cbdc_compile_patterns()
@@ -907,11 +1175,13 @@ function cbdc_collect_label_origins($label, array &$origins_matched, array &$pat
         }
     }
 
-    foreach ($resolved_candidates as $resolved) {
-        if ($has_installed_match && empty($resolved['installed'])) {
-            continue;
-        }
+    if ($has_installed_match) {
+        usort($resolved_candidates, static function ($a, $b) {
+            return (int) !empty($b['installed']) - (int) !empty($a['installed']);
+        });
+    }
 
+    foreach ($resolved_candidates as $resolved) {
         $normalized = cbdc_normalize_origin_label($resolved['name']);
 
         if ('' === $normalized) {
@@ -1557,13 +1827,18 @@ function cbdc_filter_active_origins(array $origins, array $context = []): array
 
     $context_with_origins = array_merge($context, ['origins' => $origins]);
 
-    $active = array_values(
-        array_filter($origins, static function (string $label) use ($context_with_origins): bool {
-            return cbdc_is_origin_installed($label, $context_with_origins);
-        })
-    );
+    $active = [];
+    $inactive = [];
 
-    return !empty($active) ? $active : $origins;
+    foreach ($origins as $label) {
+        if (cbdc_is_origin_installed((string) $label, $context_with_origins)) {
+            $active[] = $label;
+        } else {
+            $inactive[] = $label;
+        }
+    }
+
+    return array_merge($active, $inactive);
 }
 
 function cbdc_legacy_transient_prefixes()
@@ -1860,7 +2135,7 @@ function cbdc_object_registry_read($refresh = false)
     ];
 }
 
-function cbdc_object_registry_pending(array $entries = null)
+function cbdc_object_registry_pending(?array $entries = null)
 {
     static $pending = [];
 

@@ -20,79 +20,53 @@ defined('CBDC_ELEMENTOR_SUITE') || define('CBDC_ELEMENTOR_SUITE', [
 ]);
 
 return [
-/** ================= Elementor / Elementor Pro ================= */
-'_e_notifications_' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'_e_welcome_popover_displayed' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'_elementor_' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'e_editor' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'e_events' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'e_global_class' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'e_notes' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'e_submissions' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'elementor' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'elementor_' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'e-floating-buttons' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
+/** ================= Elementor ================= */
+'_e_notifications_' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'_e_welcome_popover_displayed' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'_elementor_' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'^e_editor' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'^e_events' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'^e_global_class' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'^e_notes' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'^e_submissions' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'elementor' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'elementor_' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'e-floating-buttons' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'mcp_jwt_secret' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'widget_elementor-' => ['name' => 'Elementor', 'slug' => 'elementor'],
+'wpmedia_mcp_' => ['name' => 'Elementor', 'slug' => 'elementor'],
+
+/** ================= Elementor Pro ================= */
+'_e_notifications_' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'_e_welcome_popover_displayed' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'_elementor_' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'^e_editor' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'^e_events' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'^e_global_class' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'^e_notes' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'^e_submissions' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'elementor' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'elementor_' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'e-floating-buttons' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
 '_elementor_pro_' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
 'elementor_pro_' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-'mcp_jwt_secret' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'_site-mailer_notifications' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'widget_elementor-' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
-'wpmedia_mcp_' => [
-['name' => 'Elementor', 'slug' => 'elementor'],
-['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
-],
+'mcp_jwt_secret' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'widget_elementor-' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
+'wpmedia_mcp_' => ['name' => 'Elementor Pro', 'slug' => 'elementor-pro'],
 
-/** ================= Hello Theme ================= */
+/** ================= Email Deliverability - SMTP Replacement (Site Mailer) ================= */
+'_site-mailer_notifications' => ['name' => 'Email Deliverability - SMTP Replacement (Site Mailer)', 'slug' => 'site-mailer'],
+
+/** ================= Hello Elementor ================= */
 'hello-elementor' => ['name' => 'Hello Elementor', 'slug' => 'hello-elementor'],
 'hello_theme_' => ['name' => 'Hello Elementor', 'slug' => 'hello-elementor'],
 'theme_mods_hello-elementor' => ['name' => 'Hello Elementor', 'slug' => 'hello-elementor'],
+
+/** ================= Hello Elementor Child ================= */
 'theme_mods_hello-theme-child-master' => ['name' => 'Hello Elementor Child', 'slug' => 'hello-theme-child-master'],
 
 // === Web Accessibility (formally known as Ally) – WCAG Scanning, Guided Fixes, Usability Widget === *
 '_ally_' => ['name' => 'Web Accessibility (formally known as Ally) – WCAG Scanning, Guided Fixes, Usability Widget', 'slug' => 'pojo-accessibility'],
 'ea11y-' => ['name' => 'Web Accessibility (formally known as Ally) – WCAG Scanning, Guided Fixes, Usability Widget', 'slug' => 'pojo-accessibility'],
 'ea11y_' => ['name' => 'Web Accessibility (formally known as Ally) – WCAG Scanning, Guided Fixes, Usability Widget', 'slug' => 'pojo-accessibility'],
-
 ];

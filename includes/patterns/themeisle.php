@@ -86,10 +86,10 @@ return [
     'feedzy_' => ['name' => 'Feedzy RSS Feeds', 'slug' => 'feedzy-rss-feeds'],
     'task_feedzy_' => ['name' => 'Feedzy RSS Feeds', 'slug' => 'feedzy-rss-feeds'],
     'widget_feedzy_' => ['name' => 'Feedzy RSS Feeds', 'slug' => 'feedzy-rss-feeds'],
-	
+
     /** ================= Hestia Theme ================= */
     'hestia_' => ['name' => 'Hestia', 'slug' => 'hestia'],
-	'theme_mods_hestia' => ['name' => 'Hestia', 'slug' => 'hestia'],
+    'theme_mods_hestia' => ['name' => 'Hestia', 'slug' => 'hestia'],
 
     /** ================= Hyve ================= */
     'hyve' => ['name' => 'Hyve', 'slug' => 'hyve-lite'],
@@ -107,11 +107,11 @@ return [
     'mpg_' => ['name' => 'Multiple Pages Generator', 'slug' => 'multiple-pages-generator-by-porthas'],
     'multiple-pages-generator-' => ['name' => 'Multiple Pages Generator', 'slug' => 'multiple-pages-generator-by-porthas'],
     'multiple_pages_generator_' => ['name' => 'Multiple Pages Generator', 'slug' => 'multiple-pages-generator-by-porthas'],
-	
+
     /** ================= Neve Theme ================= */
     'neve_' => ['name' => 'Neve', 'slug' => 'neve'],
-	'theme_mods_neve' => ['name' => 'Neve', 'slug' => 'neve'],
-	
+    'theme_mods_neve' => ['name' => 'Neve', 'slug' => 'neve'],
+
     /** ================= Optimole ================= */
     'optimole-' => ['name' => 'Optimole', 'slug' => 'optimole-wp'],
     'optimole_' => ['name' => 'Optimole', 'slug' => 'optimole-wp'],
@@ -155,9 +155,7 @@ return [
     'fullstripe_' => ['name' => 'WP Full Pay', 'slug' => 'wp-full-stripe-free'],
     'wp-full-stripe-' => ['name' => 'WP Full Pay', 'slug' => 'wp-full-stripe-free'],
     'wpfp_' => ['name' => 'WP Full Pay', 'slug' => 'wp-full-stripe-free'],
+
+    /** ================= CTX Feed ================= */
+    'wpfp_' => ['name' => 'CTX Feed', 'slug' => 'webappick-product-feed-for-woocommerce'],
 ];
-
-
-
-
-

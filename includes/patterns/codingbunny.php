@@ -13,6 +13,7 @@ defined('CBDC_CODINGBUNNY_SUITE') || define('CBDC_CODINGBUNNY_SUITE', [
 
 return [
     /** ================= CodingBunny Bulk Edit for WooCommerce ================= */
+	'_cbbe_' => ['name' => 'CodingBunny Bulk Edit for WooCommerce', 'slug' => 'codingbunny-bulk-edit-for-woocommerce'],
     'cbbe_' => ['name' => 'CodingBunny Bulk Edit for WooCommerce', 'slug' => 'codingbunny-bulk-edit-for-woocommerce'],
 	'cbbe-' => ['name' => 'CodingBunny Bulk Edit for WooCommerce', 'slug' => 'codingbunny-bulk-edit-for-woocommerce'],
 	
@@ -41,15 +42,19 @@ return [
 	'cborg-' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
     '_cbio_cbip_protection' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
     'cbio_cbip_' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
+	'_cbip_' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
     'cbip-' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
     'cbip_' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
     'cbiw_' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
+	'=image_category' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
+	'=watermark_options' => ['name' => 'CodingBunny Image Optimizer', 'slug' => 'coding-bunny-image-optimizer-lite'],
 
     /** ================= CodingBunny LLMs.txt Generator ================= */
     'cbllms_' => ['name' => 'CodingBunny LLMs.txt Generator', 'slug' => 'coding-bunny-llms-generator'],
 	'cbllms-' => ['name' => 'CodingBunny LLMs.txt Generator', 'slug' => 'coding-bunny-llms-generator'],
 
     /** ================= CodingBunny Mail SMTP ================= */
+	'cbsmtp_' => ['name' => 'CodingBunny Mail SMTP', 'slug' => 'coding-bunny-mail-smtp'],
     'cbsmtp-' => ['name' => 'CodingBunny Mail SMTP', 'slug' => 'coding-bunny-mail-smtp'],
 	'codingbunny_mail_smtp_' => ['name' => 'CodingBunny Mail SMTP', 'slug' => 'coding-bunny-mail-smtp'],
     'codingbunny_smtp_' => ['name' => 'CodingBunny Mail SMTP', 'slug' => 'coding-bunny-mail-smtp'],

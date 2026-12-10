@@ -49,6 +49,10 @@ return [
     'mgl_' => ['name' => 'Meow Gallery', 'slug' => 'meow-gallery'],
 	'mgl-' => ['name' => 'Meow Gallery', 'slug' => 'meow-gallery'],
 	
+	// === Meow Lightbox === *
+	'_mwl_' => ['name' => 'Meow Lightbox', 'slug' => 'meow-lightbox'],
+	'mwl_' => ['name' => 'Meow Lightbox', 'slug' => 'meow-lightbox'],
+	
     /** ================= Meow Mailer ================= */
     'mwmail' => ['name' => 'Meow Mailer', 'slug' => 'meow-mailer'],
 	'mwmail_' => ['name' => 'Meow Mailer', 'slug' => 'meow-mailer'],

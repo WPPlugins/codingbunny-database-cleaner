@@ -1197,14 +1197,22 @@ trait CBDC_Admin_PrefixFinder
             return ['items' => [], 'error' => $init];
         }
 
-        $session_id = $init['session_id'];
+        $init_body = $this->pf_veloria_parse_body($init['body']);
 
-        if ('' === $session_id) {
+        if (is_array($init_body) && isset($init_body['error'])) {
+            $message = isset($init_body['error']['message']) ? (string) $init_body['error']['message'] : __('The remote search service returned an error.', 'codingbunny-database-cleaner');
+
+            return ['items' => [], 'error' => new \WP_Error('cbdc_pf_veloria_rpc_error', $message)];
+        }
+
+        if ('' === $init['session_id'] && !is_array($init_body)) {
             return [
                 'items' => [],
                 'error' => new \WP_Error('cbdc_pf_veloria_no_session', __('The remote search service did not return a session.', 'codingbunny-database-cleaner')),
             ];
         }
+
+        $session_id = $init['session_id'];
 
         $this->pf_veloria_mcp_call('notifications/initialized', [], $session_id, true);
 

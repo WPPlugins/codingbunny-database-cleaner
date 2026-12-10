@@ -600,6 +600,191 @@ function cbdc_theme_mods_option_is_protected($name, $site_id = 0)
     return (bool) apply_filters('cbdc_theme_mods_option_is_protected', $protected, $name, $slug, (int) $site_id);
 }
 
+function cbdc_widget_option_id_base($name)
+{
+    $name = (string) $name;
+    $prefix = 'widget_';
+
+    if (0 !== strpos($name, $prefix)) {
+        return '';
+    }
+
+    return mb_strtolower(substr($name, strlen($prefix)), 'UTF-8');
+}
+
+function cbdc_widget_core_id_bases()
+{
+    return (array) apply_filters('cbdc_widget_core_id_bases', [
+        'archives',
+        'block',
+        'calendar',
+        'categories',
+        'custom_html',
+        'links',
+        'media_audio',
+        'media_gallery',
+        'media_image',
+        'media_video',
+        'meta',
+        'nav_menu',
+        'pages',
+        'recent-comments',
+        'recent-posts',
+        'rss',
+        'search',
+        'tag_cloud',
+        'text',
+    ]);
+}
+
+function cbdc_widget_id_base_from_instance($widget_id)
+{
+    $widget_id = mb_strtolower(trim((string) $widget_id), 'UTF-8');
+
+    return (string) preg_replace('/-\d+$/', '', $widget_id);
+}
+
+function cbdc_widget_registered_id_bases()
+{
+    static $memo = null;
+
+    if (null !== $memo) {
+        return $memo;
+    }
+
+    global $wp_widget_factory, $wp_registered_widgets;
+
+    $id_bases = [];
+
+    if (is_object($wp_widget_factory) && isset($wp_widget_factory->widgets) && is_array($wp_widget_factory->widgets)) {
+        foreach ($wp_widget_factory->widgets as $widget) {
+            if (is_object($widget) && isset($widget->id_base) && '' !== (string) $widget->id_base) {
+                $id_bases[mb_strtolower((string) $widget->id_base, 'UTF-8')] = true;
+            }
+        }
+    }
+
+    if (is_array($wp_registered_widgets)) {
+        foreach (array_keys($wp_registered_widgets) as $widget_id) {
+            $id_base = cbdc_widget_id_base_from_instance($widget_id);
+
+            if ('' !== $id_base) {
+                $id_bases[$id_base] = true;
+            }
+        }
+    }
+
+    return $memo = $id_bases;
+}
+
+function cbdc_widget_collect_sidebar_references($sidebars, array &$id_bases)
+{
+    if (!is_array($sidebars)) {
+        return;
+    }
+
+    foreach ($sidebars as $sidebar => $widgets) {
+        if ('array_version' === $sidebar || !is_array($widgets)) {
+            continue;
+        }
+
+        foreach ($widgets as $widget_id) {
+            if (!is_scalar($widget_id)) {
+                continue;
+            }
+
+            $id_base = cbdc_widget_id_base_from_instance($widget_id);
+
+            if ('' !== $id_base) {
+                $id_bases[$id_base] = true;
+            }
+        }
+    }
+}
+
+function cbdc_widget_read_option($site_id, $option_name)
+{
+    $site_id = (int) $site_id;
+
+    if (is_multisite() && $site_id > 0 && $site_id !== (int) get_current_blog_id() && function_exists('get_blog_option')) {
+        return get_blog_option($site_id, $option_name, []);
+    }
+
+    return get_option($option_name, []);
+}
+
+function cbdc_widget_referenced_id_bases($site_id = 0)
+{
+    static $memo = [];
+
+    $site_id = (int) $site_id > 0 ? (int) $site_id : (int) get_current_blog_id();
+
+    if (isset($memo[$site_id])) {
+        return $memo[$site_id];
+    }
+
+    $id_bases = [];
+
+    cbdc_widget_collect_sidebar_references(cbdc_widget_read_option($site_id, 'sidebars_widgets'), $id_bases);
+
+    global $wpdb;
+
+    if (is_object($wpdb) && method_exists($wpdb, 'get_col')) {
+        $switched = is_multisite() && $site_id !== (int) get_current_blog_id() && function_exists('switch_to_blog');
+
+        if ($switched) {
+            switch_to_blog($site_id);
+        }
+
+        $names = (array) $wpdb->get_col($wpdb->prepare('SELECT option_name FROM ' . $wpdb->options . ' WHERE option_name LIKE %s', $wpdb->esc_like('theme_mods_') . '%')); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        foreach ($names as $theme_mods_name) {
+            $mods = get_option((string) $theme_mods_name, []);
+
+            if (is_array($mods) && isset($mods['sidebars_widgets']) && is_array($mods['sidebars_widgets'])) {
+                $stored = $mods['sidebars_widgets'];
+                cbdc_widget_collect_sidebar_references(isset($stored['data']) && is_array($stored['data']) ? $stored['data'] : $stored, $id_bases);
+            }
+        }
+
+        if ($switched) {
+            restore_current_blog();
+        }
+    }
+
+    return $memo[$site_id] = $id_bases;
+}
+
+function cbdc_widget_option_is_protected($name, $site_id = 0)
+{
+    $id_base = cbdc_widget_option_id_base($name);
+
+    if ('' === $id_base) {
+        return true;
+    }
+
+    $protected = true;
+
+    if (function_exists('did_action') && did_action('widgets_init')) {
+        $registered = cbdc_widget_registered_id_bases();
+        $referenced = cbdc_widget_referenced_id_bases($site_id);
+        $protected = isset($registered[$id_base]) || isset($referenced[$id_base]) || in_array($id_base, cbdc_widget_core_id_bases(), true);
+    }
+
+    return (bool) apply_filters('cbdc_widget_option_is_protected', $protected, $name, $id_base, (int) $site_id);
+}
+
+function cbdc_widget_origin_is_generic($name, array $patterns)
+{
+    if (0 !== strpos((string) $name, 'widget_')) {
+        return false;
+    }
+
+    $patterns = array_values(array_unique(array_filter(array_map('strval', $patterns))));
+
+    return empty($patterns) || ['widget_'] === $patterns;
+}
+
 function cbdc_is_protected_option($name, $site_id = 0)
 {
     $name = (string) $name;
@@ -620,6 +805,10 @@ function cbdc_is_protected_option($name, $site_id = 0)
         }
 
         if ('theme_mods_' === $prefix && !cbdc_theme_mods_option_is_protected($name, $site_id)) {
+            continue;
+        }
+
+        if ('widget_' === $prefix && !cbdc_widget_option_is_protected($name, $site_id)) {
             continue;
         }
 
@@ -945,6 +1134,11 @@ function cbdc_options_resolve_origin_details($name)
     $det = function_exists('cbdc_guess_origin_details') ? cbdc_guess_origin_details($name, 'option', $raw_value) : [];
     $origins_matched = isset($det['origins']) ? (array) $det['origins'] : [];
     $patterns_all = isset($det['patterns']) ? (array) $det['patterns'] : [];
+
+    if (cbdc_widget_origin_is_generic($name, $patterns_all) && !in_array(cbdc_widget_option_id_base($name), cbdc_widget_core_id_bases(), true)) {
+        $origins_matched = [];
+        $patterns_all = [];
+    }
 
     if (function_exists('cbdc_filter_active_origins')) {
         $origins_matched = cbdc_filter_active_origins($origins_matched, ['needle' => $name, 'type' => 'option', 'origins_matched' => $origins_matched]);

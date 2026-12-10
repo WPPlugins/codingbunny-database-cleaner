@@ -5,6 +5,7 @@ return [
 '301-redirects-' => ['name' => '301 Redirects – Redirect Manager', 'slug' => 'eps-301-redirects'],
 'eps_' => ['name' => '301 Redirects – Redirect Manager', 'slug' => 'eps-301-redirects'],
 'eps-' => ['name' => '301 Redirects – Redirect Manager', 'slug' => 'eps-301-redirects'],
+'post_type_cache_' => ['name' => '301 Redirects – Redirect Manager', 'slug' => 'eps-301-redirects'],
 'redirects' => ['name' => '301 Redirects – Redirect Manager', 'slug' => 'eps-301-redirects'],
 'redirects_' => ['name' => '301 Redirects – Redirect Manager', 'slug' => 'eps-301-redirects'],
 
@@ -12,11 +13,15 @@ return [
 'onetap-' => ['name' => 'Accessibility Widget by OneTap – Easy One-Click Accessibility Toolbar', 'slug' => 'accessibility-onetap'],
 'onetap_' => ['name' => 'Accessibility Widget by OneTap – Easy One-Click Accessibility Toolbar', 'slug' => 'accessibility-onetap'],
 
+// === AccessiYes Accessibility Widget for ADA, EAA & WCAG Readiness === *
+'=_cya11y_first_time_install' => ['name' => 'AccessiYes Accessibility Widget for ADA, EAA & WCAG Readiness', 'slug' => 'accessibility-widget'],
+'cya11y_' => ['name' => 'AccessiYes Accessibility Widget for ADA, EAA & WCAG Readiness', 'slug' => 'accessibility-widget'],
+
+// === ACPT Lite === *
+'acpt_' => ['name' => 'ACPT Lite', 'slug' => 'acpt-lite'],
+
 // === ACPT === *
-'acpt_' => [
-['name' => 'ACPT Lite', 'slug' => 'acpt-lite'],
-['name' => 'ACPT', 'slug' => 'acpt'],
-],
+'acpt_' => ['name' => 'ACPT', 'slug' => 'acpt'],
 
 // === ActiveCampaign – The autonomous marketing platform === *
 'activecampaign' => ['name' => 'ActiveCampaign – The autonomous marketing platform', 'slug' => 'activecampaign-subscription-forms'],
@@ -53,35 +58,27 @@ return [
 'mw_adminimize' => ['name' => 'Adminimize', 'slug' => 'adminimize'],
 'mw_adminimize_' => ['name' => 'Adminimize', 'slug' => 'adminimize'],
 
-// === Advanced Custom Fields / Secure Custom Fields === *
-'_acf_' => [
-['name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields'],
-['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
-],
-'acf' => [
-['name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields'],
-['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
-],
-'acf-' => [
-['name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields'],
-['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
-],
-'acf_' => [
-['name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields'],
-['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
-],
+// === Advanced Custom Fields === *
+'_acf_' => ['name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields'],
+'acf' => ['name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields'],
+'acf-' => ['name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields'],
+'acf_' => ['name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields'],
+
+// === Secure Custom Fields === *
+'_acf_' => ['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
+'acf' => ['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
+'acf-' => ['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
+'acf_' => ['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
 'scf_' => ['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
 'scf-' => ['name' => 'Secure Custom Fields', 'slug' => 'secure-custom-fields'],
 
 // === Advanced Database Cleaner === *
-'adbc_' => [
-['name' => 'Advanced Database Cleaner', 'slug' => 'advanced-database-cleaner'],
-['name' => 'Advanced Database Cleaner - Premium', 'slug' => 'advanced-database-cleaner-premium'],
-],
-'adbc-' => [
-['name' => 'Advanced Database Cleaner', 'slug' => 'advanced-database-cleaner'],
-['name' => 'Advanced Database Cleaner - Premium', 'slug' => 'advanced-database-cleaner-premium'],
-],
+'adbc_' => ['name' => 'Advanced Database Cleaner', 'slug' => 'advanced-database-cleaner'],
+'adbc-' => ['name' => 'Advanced Database Cleaner', 'slug' => 'advanced-database-cleaner'],
+
+// === Advanced Database Cleaner - Premium === *
+'adbc_' => ['name' => 'Advanced Database Cleaner - Premium', 'slug' => 'advanced-database-cleaner-premium'],
+'adbc-' => ['name' => 'Advanced Database Cleaner - Premium', 'slug' => 'advanced-database-cleaner-premium'],
 
 // === Advanced Editor Tools === *
 'tadv_' => ['name' => 'Advanced Editor Tools', 'slug' => 'tinymce-advanced'],
@@ -102,20 +99,17 @@ return [
 'advmo_' => ['name' => 'Advanced Media Offloader', 'slug' => 'advanced-media-offloader'],
 
 // === Advanced Shipment Tracking for WooCommerce === *
-'_ast_' => [
-['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
-['name' => 'Astra', 'slug' => 'astra'],
-],
-'ast_' => [
-['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
-['name' => 'Astra', 'slug' => 'astra'],
-],
-'ast-' => [
-['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
-['name' => 'Astra', 'slug' => 'astra'],
-],
+'_ast_' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
+'ast_' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
+'ast-' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
 'tracking_info_settings' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
+'ts4wc_' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
 'woo_shippment_' => ['name' => 'Advanced Shipment Tracking for WooCommerce', 'slug' => 'woo-advanced-shipment-tracking'],
+
+// === Astra === *
+'_ast_' => ['name' => 'Astra', 'slug' => 'astra'],
+'ast_' => ['name' => 'Astra', 'slug' => 'astra'],
+'ast-' => ['name' => 'Astra', 'slug' => 'astra'],
 
 // === Advanced Woo Search === *
 'aws_' => ['name' => 'Advanced Woo Search', 'slug' => 'advanced-woo-search'],
@@ -129,10 +123,13 @@ return [
 // === AI === *
 'ai-' => ['name' => 'AI', 'slug' => 'ai'],
 'ai_' => ['name' => 'AI', 'slug' => 'ai'],
-'wpai_' => [
-['name' => 'AI', 'slug' => 'ai'],
-['name' => 'WP All Import', 'slug' => 'wp-all-import'],
-],
+'wpai_' => ['name' => 'AI', 'slug' => 'ai'],
+
+// === WP All Import ===
+'wpai_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
+'ibx_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
+'pmxi_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
+'wp_all_import_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
 
 // === AI Agent by SiteGround === *
 'sg_ai_' => ['name' => 'AI Agent by SiteGround', 'slug' => 'sg-ai-studio'],
@@ -141,7 +138,7 @@ return [
 
 // === Ajax Load More === *
 '_alm_' => ['name' => 'Ajax Load More', 'slug' => 'ajax-load-more'],
-'alm' => ['name' => 'Ajax Load More', 'slug' => 'ajax-load-more'],
+'=alm' => ['name' => 'Ajax Load More', 'slug' => 'ajax-load-more'],
 'alm_' => ['name' => 'Ajax Load More', 'slug' => 'ajax-load-more'],
 'alm-' => ['name' => 'Ajax Load More', 'slug' => 'ajax-load-more'],
 
@@ -169,11 +166,6 @@ return [
 'wpamelia_' => ['name' => 'Amelia', 'slug' => 'ameliabooking'],
 'wpamelia-' => ['name' => 'Amelia', 'slug' => 'ameliabooking'],
 
-// === Angell EYE Updater === *
-'angelleye_' => ['name' => 'Angell EYE Updater', 'slug' => 'angelleye-updater'],
-'displayed_angelleye_' => ['name' => 'Angell EYE Updater', 'slug' => 'angelleye-updater'],
-'is_angelleye_' => ['name' => 'Angell EYE Updater', 'slug' => 'angelleye-updater'],
-
 // === Antispam Bee === *
 '_antispam_bee_' => ['name' => 'Antispam Bee', 'slug' => 'antispam-bee'],
 'antispam_bee' => ['name' => 'Antispam Bee', 'slug' => 'antispam-bee'],
@@ -188,6 +180,7 @@ return [
 
 // === Asset CleanUp === *
 'wpacu_' => ['name' => 'Asset CleanUp', 'slug' => 'wp-asset-clean-up'],
+'wpassetcleanup' => ['name' => 'Asset CleanUp', 'slug' => 'wp-asset-clean-up'],
 
 // === ATUM WooCommerce Inventory Management and Stock Tracking === *
 'add-atum-order-note' => ['name' => 'ATUM WooCommerce Inventory Management and Stock Tracking', 'slug' => 'atum-stock-manager-for-woocommerce'],
@@ -218,20 +211,20 @@ return [
 'backwpup_' => ['name' => 'BackWPup', 'slug' => 'backwpup'],
 'backwpup-' => ['name' => 'BackWPup', 'slug' => 'backwpup'],
 
-// === BBQ Firewall / BBQ Pro === *
-'bbq_' => [
-['name' => 'BBQ Firewall', 'slug' => 'block-bad-queries'],
-['name' => 'BBQ Pro', 'slug' => 'block-bad-queries'],
-],
-'bbq-' => [
-['name' => 'BBQ Firewall', 'slug' => 'block-bad-queries'],
-['name' => 'BBQ Pro', 'slug' => 'block-bad-queries'],
-],
+// === BBQ Firewall === *
+'bbq_' => ['name' => 'BBQ Firewall', 'slug' => 'block-bad-queries'],
+'bbq-' => ['name' => 'BBQ Firewall', 'slug' => 'block-bad-queries'],
+
+// === BBQ Pro === *
+'bbq_' => ['name' => 'BBQ Pro', 'slug' => 'bbq-pro'],
+'bbq-' => ['name' => 'BBQ Pro', 'slug' => 'bbq-pro'],
 
 // === Beaver Builder === *
 'fl-' => ['name' => 'Beaver Builder', 'slug' => 'beaver-builder-lite-version'],
 'fl_' => ['name' => 'Beaver Builder', 'slug' => 'beaver-builder-lite-version'],
 '_fl_' => ['name' => 'Beaver Builder', 'slug' => 'beaver-builder-lite-version'],
+
+// === Beaver Builder Theme === *
 'theme_mods_beaverbuilder-theme' => 'Beaver Builder Theme',
 
 // === BetterDocs === *
@@ -303,9 +296,11 @@ return [
 'thwcfd_' => 'Checkout Field Editor for WooCommerce',
 
 // === Checkout Files Upload for WooCommerce ===
-'alg_' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
-'alg-' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
+'alg_wc_checkout_files_' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
+'alg-wc-checkout-files-' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
 'wpw_cfu_' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
+'wpwham_checkout_files_' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
+'wpwham-checkout-files-' => ['name' => 'Checkout Files Upload for WooCommerce', 'slug' => 'checkout-files-upload-woocommerce'],
 
 // === Click To Chat ===
 'ht_ctc_' => 'Click To Chat',
@@ -316,28 +311,40 @@ return [
 // === Code Snippets ===
 'code_snippets_' => ['name' => 'Code Snippets', 'slug' => 'code-snippets'],
 'ignore_code_snippets_' => ['name' => 'Code Snippets', 'slug' => 'code-snippets'],
-'snippets' => ['name' => 'Code Snippets', 'slug' => 'code-snippets'],
+'=snippets' => ['name' => 'Code Snippets', 'slug' => 'code-snippets'],
 
-// === Complianz ===
-'_cmplz_' => ['name' => 'Complianz', 'slug' => 'complianz-gdpr'],
-'cmplz-' => ['name' => 'Complianz', 'slug' => 'complianz-gdpr'],
-'cmplz_' => ['name' => 'Complianz', 'slug' => 'complianz-gdpr'],
-'complianz_' => ['name' => 'Complianz', 'slug' => 'complianz-gdpr'],
+// === Complianz GDPR/CCPA Cookie Consent Banner === *
+'_cmplz_' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
+'cmplz-' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
+'cmplz_' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
+'complianz_' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
+'=media_months' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
+'rsp_' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
+'rsssl_' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
+'wpforms_' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
+'=wpgmza_global_settings' => ['name' => 'Complianz GDPR/CCPA Cookie Consent Banner', 'slug' => 'complianz-gdpr'],
 
-// === CompressX - AVIF & WebP Converter ===
-'compressx_' => 'CompressX - AVIF & WebP Converter',
+// === CompressX — AVIF & WebP Converter, Media Replacement === *
+'compressx-' => ['name' => 'CompressX — AVIF & WebP Converter, Media Replacement', 'slug' => 'compressx'],
+'compressx_' => ['name' => 'CompressX — AVIF & WebP Converter, Media Replacement', 'slug' => 'compressx'],
+'cx_output_' => ['name' => 'CompressX — AVIF & WebP Converter, Media Replacement', 'slug' => 'compressx'],
 
-// === Contact Form 7 ===
+// === Contact Form 7 === *
+'=_config_validation' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'=_flamingo' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'=_form' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'=_hash' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'=_locale' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'=_mail' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'=_mail_2' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'=_old_cf7_unit_id' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'=contact_form_7' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'_additional_settings' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
+'_messages' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
 'cf7_' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
 'wpcf7' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
 'wpcf7_' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
 'wpcf7-' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
-'_additional_settings' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
-'_form' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
-'_hash' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
-'_mail' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
-'_mail_2' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
-'_messages' => ['name' => 'Contact Form 7', 'slug' => 'contact-form-7'],
 
 // === Contact Form CFDB7 ===
 'cfdb7_' => 'Contact Form CFDB7',
@@ -367,14 +374,42 @@ return [
 // === Core Framework ===
 'core_framework_' => 'Core Framework',
 
-// === CTX Feed === *
+// === Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels === *
+'=breeze_cdn_integration' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'=comet_cache_options' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'ctxfeed_' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'=hyper-cache' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'=litespeed.conf.cdn-exc' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'ossdl_' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'=sbp_options' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
 '__woo_feed_cache_' => ['name' => 'CTX Feed', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'swift_performance_' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
 'webappick-product-feed-for-woocommerce_' => ['name' => 'CTX Feed', 'slug' => 'webappick-product-feed-for-woocommerce'],
-'wf_' => ['name' => 'CTX Feed', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'wf_' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'woo-feed-' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'woo_feed_' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'=wpfastestcacheexclude' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
 'wpf_' => ['name' => 'CTX Feed', 'slug' => 'webappick-product-feed-for-woocommerce'],
-'wpfp_' => ['name' => 'CTX Feed', 'slug' => 'webappick-product-feed-for-woocommerce'],
-'woo_feed_' => ['name' => 'CTX Feed', 'slug' => 'webappick-product-feed-for-woocommerce'],
-'woo-feed-' => ['name' => 'CTX Feed', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'wpfp_' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+'wpo_' => ['name' => 'Product Feed Manager for WooCommerce – CTX Feed – Support 220+ Shopping, AI & Social Channels', 'slug' => 'webappick-product-feed-for-woocommerce'],
+
+// === WebToffee WooCommerce PDF Invoices, Packing Slips, Delivery Notes & Shipping Labels === *
+'wf_' => ['name' => 'WebToffee WooCommerce PDF Invoices, Packing Slips, Delivery Notes & Shipping Labels', 'slug' => 'print-invoices-packing-slip-labels-for-woocommerce'],
+
+// === Product Filter for WooCommerce by WBW === *
+'=_overview_wpf' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'=_rating_wpf' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'=_subscribe_wpf' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'berocket_' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'=br_filters_options' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'=wbw_delete_on_uninstall' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'=widget_wpfwoofilterswidget' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'woof_' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'woobewoo-pf-' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'woobewoo_pf_' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'_wpf' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'wpf-' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
+'wpf_' => ['name' => 'Product Filter for WooCommerce by WBW', 'slug' => 'woo-product-filter'],
 
 // === Currency Switcher for WooCommerce ===
 'alg_currency_switcher_' => 'Currency Switcher for WooCommerce',
@@ -436,7 +471,7 @@ return [
 '_edd_' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 '_variable_pricing' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 '_visibility' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
-'download' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
+'=download' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 'edd_' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 'edd-' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
 'edds_' => ['name' => 'Easy Digital Downloads', 'slug' => 'easy-digital-downloads'],
@@ -499,7 +534,7 @@ return [
 'wpfm_' => 'File Manager',
 
 // === FileBird ===
-'fbv' => ['name' => 'FileBird', 'slug' => 'filebird'],
+'=fbv' => ['name' => 'FileBird', 'slug' => 'filebird'],
 'fbv_' => ['name' => 'FileBird', 'slug' => 'filebird'],
 'filebird_' => ['name' => 'FileBird', 'slug' => 'filebird'],
 
@@ -508,14 +543,11 @@ return [
 'njt_notification_filebird_' => 'Filester - File Manager Pro',
 'njt_popup_filebird_' => 'Filester - File Manager Pro',
 
-// === Filter Everything ===
-'flrt_' => 'Filter Everything',
-'widget_wpc_chips_' => 'Filter Everything',
-'widget_wpc_filters_' => 'Filter Everything',
-'widget_wpc_sorting_' => 'Filter Everything',
-'wpc_filter_' => 'Filter Everything',
-'wpc_filters_' => 'Filter Everything',
-'wpc_first_install' => 'Filter Everything',
+// === Filter Everything — WordPress & WooCommerce Filters === *
+'wpc_' => ['name' => 'Filter Everything — WordPress & WooCommerce Filters', 'slug' => 'filter-everything'],
+'wpc-' => ['name' => 'Filter Everything — WordPress & WooCommerce Filters', 'slug' => 'filter-everything'],
+'flrt_' => ['name' => 'Filter Everything — WordPress & WooCommerce Filters', 'slug' => 'filter-everything'],
+'filter-everything-' => ['name' => 'Filter Everything — WordPress & WooCommerce Filters', 'slug' => 'filter-everything'],
 
 // === Firelight Lightbox ===
 'easy_fancybox_' => 'Firelight Lightbox',
@@ -543,6 +575,7 @@ return [
 'formlayer_' => ['name' => 'FormLayer', 'slug' => 'formlayer'],
 'formlayer-' => ['name' => 'FormLayer', 'slug' => 'formlayer'],
 
+// === FormLayer Pro === *
 'formlayer_pro_' => ['name' => 'FormLayer Pro', 'slug' => 'formlayer-pro'],
 'formlayer-pro' => ['name' => 'FormLayer Pro', 'slug' => 'formlayer-pro'],
 
@@ -595,16 +628,17 @@ return [
 'greenshift_' => ['name' => 'GreenShift', 'slug' => 'greenshift-animation-and-page-builder-blocks'],
 'gspb_' => ['name' => 'GreenShift', 'slug' => 'greenshift-animation-and-page-builder-blocks'],
 'gspbstylebook' => ['name' => 'GreenShift', 'slug' => 'greenshift-animation-and-page-builder-blocks'],
-
-// === GreenShift ===
 '_gspb_' => 'GreenShift',
 
 // === GTranslate ===
 'gtranslate_' => ['name' => 'GTranslate', 'slug' => 'gtranslate'],
 
-// === Happy Addons for Elementor ===
-'happy_addons_' => 'Happy Addons for Elementor',
-'happyaddons_' => 'Happy Addons for Elementor',
+// === HappyAddons for Elementor – 160 Elementor Widgets, GSAP Animations & Templates ===
+'ha_' => ['name' => 'HappyAddons for Elementor – 160 Elementor Widgets, GSAP Animations & Templates', 'slug' => 'happy-elementor-addons'],
+'ha-' => ['name' => 'HappyAddons for Elementor – 160 Elementor Widgets, GSAP Animations & Templates', 'slug' => 'happy-elementor-addons'],
+'happy_' => ['name' => 'HappyAddons for Elementor – 160 Elementor Widgets, GSAP Animations & Templates', 'slug' => 'happy-elementor-addons'],
+'happy-' => ['name' => 'HappyAddons for Elementor – 160 Elementor Widgets, GSAP Animations & Templates', 'slug' => 'happy-elementor-addons'],
+'happyaddons_' => ['name' => 'HappyAddons for Elementor – 160 Elementor Widgets, GSAP Animations & Templates', 'slug' => 'happy-elementor-addons'],
 
 // === HappyForms ===
 'happyforms_' => 'HappyForms',
@@ -613,6 +647,11 @@ return [
 'happyfiles' => 'HappyFiles Pro',
 'happyfiles_' => 'HappyFiles Pro',
 'happyfiles-' => 'HappyFiles Pro',
+
+// === Hide Shipping Method For WooCommerce === *
+'whsm_' => ['name' => 'Hide Shipping Method For WooCommerce', 'slug' => 'hide-shipping-method-for-woocommerce'],
+'whsm-' => ['name' => 'Hide Shipping Method For WooCommerce', 'slug' => 'hide-shipping-method-for-woocommerce'],
+'hide_shipping_' => ['name' => 'Hide Shipping Method For WooCommerce', 'slug' => 'hide-shipping-method-for-woocommerce'],
 
 // === Hostinger Tools ===
 'hostinger-' => 'Hostinger Tools',
@@ -642,15 +681,13 @@ return [
 // === Imsanity ===
 'imsanity_' => 'Imsanity',
 
-// === Independent Analytics / Independent Analytics Pro ===
-'iawp_' => [
-['name' => 'Independent Analytics', 'slug' => 'independent-analytics'],
-'Independent Analytics Pro',
-],
-'independent_analytics_' => [
-['name' => 'Independent Analytics', 'slug' => 'independent-analytics'],
-'Independent Analytics Pro',
-],
+// === Independent Analytics ===
+'iawp_' => ['name' => 'Independent Analytics', 'slug' => 'independent-analytics'],
+'independent_analytics_' => ['name' => 'Independent Analytics', 'slug' => 'independent-analytics'],
+
+// === Independent Analytics Pro ===
+'iawp_' => 'Independent Analytics Pro',
+'independent_analytics_' => 'Independent Analytics Pro',
 
 // === Insert Headers And Footers ===
 '_wpheaderandfooter_' => 'Insert Headers And Footers',
@@ -722,6 +759,7 @@ return [
 // === MalCare WordPress Security Plugin ===
 'bvActivateTime' => 'MalCare WordPress Security Plugin',
 'mcredirect' => 'MalCare WordPress Security Plugin',
+'bv_' => 'MalCare WordPress Security Plugin',
 
 // === ManageWP - Worker ===
 '_worker_' => ['name' => 'ManageWP - Worker', 'slug' => 'worker'],
@@ -730,6 +768,7 @@ return [
 
 // === Master Addons for Elementor ===
 'jltma_' => 'Master Addons for Elementor',
+'jltma-' => 'Master Addons for Elementor',
 'ma_el_' => 'Master Addons for Elementor',
 'maad_el_' => 'Master Addons for Elementor',
 
@@ -751,6 +790,18 @@ return [
 // === MemberPress ===
 'memberpress_' => 'MemberPress',
 'mepr_' => 'MemberPress',
+
+// === Meta for WooCommerce === *
+'wc_facebook_' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'wc-facebook-' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'facebook_for_woocommerce_' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'facebook-for-woocommerce-' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'fb_wmpl_language_' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'fb_age_' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'fb_brand_' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'fb_dismiss_' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'fb_visibility' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
+'fb_product_price' => ['name' => 'Meta for WooCommerce', 'slug' => 'facebook-for-woocommerce'],
 
 // === MetaSlider Gallery ===
 '_ml_gallery_' => ['name' => 'MetaSlider Gallery', 'slug' => 'ml-slider'],
@@ -838,11 +889,18 @@ return [
 // === Novamira === *
 'novamira_' => ['name' => 'Novamira', 'slug' => 'novamira'],
 
+// === Number of Products per Page – Pagination Manager for WooCommerce === *
+'alg_products_per_page_' => ['name' => 'Number of Products per Page – Pagination Manager for WooCommerce', 'slug' => 'products-per-page-for-woocommerce'],
+'alg_wc_products_per_page_' => ['name' => 'Number of Products per Page – Pagination Manager for WooCommerce', 'slug' => 'products-per-page-for-woocommerce'],
+'wpfcs-' => ['name' => 'Number of Products per Page – Pagination Manager for WooCommerce', 'slug' => 'products-per-page-for-woocommerce'],
+'wpfcs_' => ['name' => 'Number of Products per Page – Pagination Manager for WooCommerce', 'slug' => 'products-per-page-for-woocommerce'],
+
 // === OMGF ===
 'omgf_' => ['name' => 'OMGF', 'slug' => 'host-webfonts-local'],
 
 // === Omnibus — show the lowest price ===
-'iworks_' => 'Omnibus — show the lowest price',
+'_iwo_price_' => ['name' => 'Omnibus — show the lowest price', 'slug' => 'omnibus'],
+'iworks_' => ['name' => 'Omnibus — show the lowest price', 'slug' => 'omnibus'],
 
 // === OptinMonster === *
 'om_' => ['name' => 'OptinMonster', 'slug' => 'optinmonster'],
@@ -855,6 +913,7 @@ return [
 
 // === Packlink PRO Shipping ===
 'packlink_' => ['name' => 'Packlink PRO Shipping', 'slug' => 'packlink-pro-shipping'],
+'_packlink_' => ['name' => 'Packlink PRO Shipping', 'slug' => 'packlink-pro-shipping'],
 
 // === Paid Memberships Pro ===
 'pmpro' => ['name' => 'Paid Memberships Pro', 'slug' => 'paid-memberships-pro'],
@@ -864,22 +923,8 @@ return [
 'patchstack_' => ['name' => 'Patchstack Security', 'slug' => 'patchstack'],
 
 // === Payment Plugins for Stripe WooCommerce ===
-'_stripe_' => 'Payment Plugins for Stripe WooCommerce',
-'stripe_wc_version' => 'Payment Plugins for Stripe WooCommerce',
-'wcpay_' => 'Payment Plugins for Stripe WooCommerce',
-'woocommerce_stripe_' => 'Payment Plugins for Stripe WooCommerce',
-
-// === PayPal for WooCommerce ===
-'_angelleye_ppcp_' => 'PayPal for WooCommerce',
-'_enable_ec_button' => 'PayPal for WooCommerce',
-'_enable_sandbox_mode' => 'PayPal for WooCommerce',
-'_paypal_' => 'PayPal for WooCommerce',
-'ae_seller_' => 'PayPal for WooCommerce',
-'paypal_' => 'PayPal for WooCommerce',
-'ppcp_' => 'PayPal for WooCommerce',
-
-// === PayPal Payments ===
-'woocommerce-ppcp-' => 'PayPal Payments',
+'stripe_wc_version' => ['name' => 'Payment Plugins for Stripe WooCommerce', 'slug' => 'woo-stripe-payment'],
+'woocommerce_payment_' => ['name' => 'Payment Plugins for Stripe WooCommerce', 'slug' => 'woo-stripe-payment'],
 
 // === PDF Invoices & Packing Slips for WooCommerce ===
 '_wcpdf_' => ['name' => 'PDF Invoices & Packing Slips for WooCommerce', 'slug' => 'woocommerce-pdf-invoices-packing-slips'],
@@ -902,7 +947,7 @@ return [
 
 // === Polylang ===
 '_pll_' => ['name' => 'Polylang', 'slug' => 'polylang'],
-'language' => ['name' => 'Polylang', 'slug' => 'polylang'],
+'=language' => ['name' => 'Polylang', 'slug' => 'polylang'],
 'pll_' => ['name' => 'Polylang', 'slug' => 'polylang'],
 'polylang' => ['name' => 'Polylang', 'slug' => 'polylang'],
 'polylang_' => ['name' => 'Polylang', 'slug' => 'polylang'],
@@ -948,19 +993,24 @@ return [
 // === Pricing Table by Supsystic === *
 'pts_' => ['name' => 'Pricing Table by Supsystic', 'slug' => 'pricing-table-by-supsystic'],
 
-// === Product Feed PRO for WooCommerce ===
-'adt_pfp_' => 'Product Feed PRO for WooCommerce',
-'woosea_' => 'Product Feed PRO for WooCommerce',
-
-// === Product Filter for WooCommerce by WBW ===
-'wpf-' => 'Product Filter for WooCommerce by WBW',
-'wpf_' => 'Product Filter for WooCommerce by WBW',
+// === Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce ===
+'adt-' => ['name' => 'Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce', 'slug' => 'woo-product-feed-pro'],
+'adt_pfp_' => ['name' => 'Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce', 'slug' => 'woo-product-feed-pro'],
+'channel_' => ['name' => 'Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce', 'slug' => 'woo-product-feed-pro'],
+'pfp-' => ['name' => 'Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce', 'slug' => 'woo-product-feed-pro'],
+'pfp_' => ['name' => 'Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce', 'slug' => 'woo-product-feed-pro'],
+'woo_sea_' => ['name' => 'Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce', 'slug' => 'woo-product-feed-pro'],
+'woosea-' => ['name' => 'Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce', 'slug' => 'woo-product-feed-pro'],
+'woosea_' => ['name' => 'Product Feed PRO for WooCommerce by AdTribes – Product Feeds for WooCommerce', 'slug' => 'woo-product-feed-pro'],
 
 // === Product Variation Swatches for WooCommerce ===
 'term_color_type' => 'Product Variation Swatches for WooCommerce',
 'term_image_pa_' => 'Product Variation Swatches for WooCommerce',
 'thwvs_' => 'Product Variation Swatches for WooCommerce',
 'thwvsf_' => 'Product Variation Swatches for WooCommerce',
+
+// === Products Per Page for WooCommerce ===
+'wppp_' => ['name' => 'Products Per Page for WooCommerce', 'slug' => 'woocommerce-products-per-page'],
 
 // === PW WooCommerce Gift Cards ===
 'attribute_gift-card-amount' => 'PW WooCommerce Gift Cards',
@@ -969,8 +1019,9 @@ return [
 'pw_gift_card_' => 'PW WooCommerce Gift Cards',
 'pwgc_' => 'PW WooCommerce Gift Cards',
 
-// === QuadMenu - Mega Menu ===
-'quadmenu_' => 'QuadMenu - Mega Menu',
+// === QuadMenu – Mega Menu === *
+'_quadmenu_' => ['name' => 'QuadMenu – Mega Menu', 'slug' => 'quadmenu'],
+'quadmenu_' => ['name' => 'QuadMenu – Mega Menu', 'slug' => 'quadmenu'],
 
 // === Rank Math SEO ===
 'additional_profile_urls' => ['name' => 'Rank Math SEO', 'slug' => 'seo-by-rank-math'],
@@ -1055,8 +1106,9 @@ return [
 'shortpixel_' => ['name' => 'ShortPixel', 'slug' => 'shortpixel-image-optimiser'],
 'shortpixel-' => ['name' => 'ShortPixel', 'slug' => 'shortpixel-image-optimiser'],
 'shortqwp_' => ['name' => 'ShortPixel', 'slug' => 'shortpixel-image-optimiser'],
-'wp-short-pixel-' => ['name' => 'ShortPixel', 'slug' => 'shortpixel-image-optimiser'],
+'wp-short-' => ['name' => 'ShortPixel', 'slug' => 'shortpixel-image-optimiser'],
 'wpspio_' => ['name' => 'ShortPixel', 'slug' => 'shortpixel-image-optimiser'],
+'wpspio-' => ['name' => 'ShortPixel', 'slug' => 'shortpixel-image-optimiser'],
 
 // === Simple Author Box ===
 'sab_' => ['name' => 'Simple Author Box', 'slug' => 'simple-author-box'],
@@ -1074,6 +1126,7 @@ return [
 'slb_' => ['name' => 'Simple Lightbox', 'slug' => 'simple-lightbox'],
 
 // === Site Kit by Google ===
+'_googlesitekit_' => ['name' => 'Site Kit by Google', 'slug' => 'google-site-kit'],
 'googlesitekit_' => ['name' => 'Site Kit by Google', 'slug' => 'google-site-kit'],
 'googlesitekitpersistent_' => ['name' => 'Site Kit by Google', 'slug' => 'google-site-kit'],
 
@@ -1103,10 +1156,6 @@ return [
 'slimstat_' => ['name' => 'SlimStat Analytics', 'slug' => 'wp-slimstat'],
 'widget_slimstat_' => ['name' => 'SlimStat Analytics', 'slug' => 'wp-slimstat'],
 
-// === Smart Coupons For WooCommerce Coupons ===
-'_wt_' => 'Smart Coupons For WooCommerce Coupons',
-'wbte_sc_' => 'Smart Coupons For WooCommerce Coupons',
-
 // === Smart Slider 3 ===
 'n2_ss3_' => ['name' => 'Smart Slider 3', 'slug' => 'n2-ss7'],
 'nextend2_' => ['name' => 'Smart Slider 3', 'slug' => 'n2-ss7'],
@@ -1114,6 +1163,7 @@ return [
 'wds_' => ['name' => 'Smart Slider 3', 'slug' => 'n2-ss7'],
 
 // === SmartCrawl SEO ===
+'wds_' => ['name' => 'SmartCrawl SEO', 'slug' => 'smartcrawl-seo'],
 'smartcrawl_' => 'SmartCrawl SEO',
 'wds' => 'SmartCrawl SEO',
 
@@ -1149,7 +1199,9 @@ return [
 
 // === Softaculous ===
 'softaculous_' => ['name' => 'Softaculous', 'slug' => 'softaculous'],
-'softwp_'      => ['name' => 'SoftWP', 'slug' => 'softwp'],
+
+// === SoftWP ===
+'softwp_' => ['name' => 'SoftWP', 'slug' => 'softwp'],
 
 // === Stackable === *
 'stackable' => ['name' => 'Stackable', 'slug' => 'stackable-ultimate-gutenberg-blocks'],
@@ -1163,7 +1215,6 @@ return [
 'woo_store_vacation_' => 'Store Vacation Lite for WooCommerce',
 
 // === Stripe Gateway ===
-'wc_stripe_' => 'Stripe Gateway',
 'wcstripe_' => 'Stripe Gateway',
 
 // === Sucuri ===
@@ -1191,6 +1242,17 @@ return [
 
 // === Termageddon: Cookie Consent & Privacy Compliance === *
 'termageddon_' => ['name' => 'Termageddon: Cookie Consent & Privacy Compliance', 'slug' => 'termageddon-usercentrics'],
+
+// === Text To Speech TTS Accessibility === *
+'_atlasvoice_' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
+'atlasvoice_' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
+'atlasvoice-' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
+'atlas_' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
+'atlas-' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
+'tta_' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
+'tta-' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
+'tts_' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
+'tts-' => ['name' => 'Text To Speech TTS Accessibility', 'slug' => 'text-to-audio'],
 
 // === The Events Calendar ===
 'tribe_' => ['name' => 'The Events Calendar', 'slug' => 'the-events-calendar'],
@@ -1253,8 +1315,14 @@ return [
 'updraftplus-' => ['name' => 'UpdraftPlus', 'slug' => 'updraftplus'],
 'updraftcentral_' => ['name' => 'UpdraftPlus', 'slug' => 'updraftplus'],
 
+// === WP-Optimize ===
+'tm_' => ['name' => 'WP-Optimize', 'slug' => 'wp-optimize'],
+'wp-optimize' => ['name' => 'WP-Optimize', 'slug' => 'wp-optimize'],
+'wpo_' => ['name' => 'WP-Optimize', 'slug' => 'wp-optimize'],
+
 // === User Role Editor ===
-'ure' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
+'=user_role_editor' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
+'backup_user_roles$' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
 'ure_' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
 'ure-' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
 'user-role-editor' => ['name' => 'User Role Editor', 'slug' => 'user-role-editor'],
@@ -1281,20 +1349,33 @@ return [
 // === Widgets for Google Reviews ===
 'trustindex-google-' => 'Widgets for Google Reviews',
 'trustindex_google_' => 'Widgets for Google Reviews',
+'trustindex-core-' => 'Widgets for Google Reviews',
 
 // === TrackShip for WooCommerce ===
-'ts4wc_' => ['name' => 'TrackShip for WooCommerce', 'slug' => 'trackship-for-woocommerce'],
+'all-shipment-status-' => ['name' => 'TrackShip for WooCommerce', 'slug' => 'trackship-for-woocommerce'],
+'trackship_' => ['name' => 'TrackShip for WooCommerce', 'slug' => 'trackship-for-woocommerce'],
+'trackship-' => ['name' => 'TrackShip for WooCommerce', 'slug' => 'trackship-for-woocommerce'],
+'tswc_' => ['name' => 'TrackShip for WooCommerce', 'slug' => 'trackship-for-woocommerce'],
+'ts_' => ['name' => 'TrackShip for WooCommerce', 'slug' => 'trackship-for-woocommerce'],
+'ts-' => ['name' => 'TrackShip for WooCommerce', 'slug' => 'trackship-for-woocommerce'],
 
-// === TrustIndex Plugins ===
-'trustindex-core-' => [
-'Widgets for Google Reviews',
-'Widgets for Airbnb Reviews',
-'Widgets for Social Photo Feed',
-'WP Tripadvisor Review Widgets',
-'Widgets for Booking.com Reviews',
-'Widgets for Amazon Reviews',
-'Widgets for Ebay Reviews',
-],
+// === Widgets for Airbnb Reviews ===
+'trustindex-core-' => 'Widgets for Airbnb Reviews',
+
+// === Widgets for Social Photo Feed ===
+'trustindex-core-' => 'Widgets for Social Photo Feed',
+
+// === WP Tripadvisor Review Widgets ===
+'trustindex-core-' => 'WP Tripadvisor Review Widgets',
+
+// === Widgets for Booking.com Reviews ===
+'trustindex-core-' => 'Widgets for Booking.com Reviews',
+
+// === Widgets for Amazon Reviews ===
+'trustindex-core-' => 'Widgets for Amazon Reviews',
+
+// === Widgets for Ebay Reviews ===
+'trustindex-core-' => 'Widgets for Ebay Reviews',
 
 // === Ultra Addons for Contact Form 7 ===
 'uacf7_' => ['name' => 'Ultra Addons for Contact Form 7', 'slug' => 'ultimate-addons-for-contact-form-7'],
@@ -1315,12 +1396,7 @@ return [
 
 // === WordPress Backup & Security Plugin - BlogVault ===
 'bvredirect' => 'WordPress Backup & Security Plugin - BlogVault',
-
-// === WordPress Backup & Security Plugin - BlogVault / MalCare WordPress Security Plugin ===
-'bv_' => [
-'WordPress Backup & Security Plugin - BlogVault',
-'MalCare WordPress Security Plugin',
-],
+'bv_' => 'WordPress Backup & Security Plugin - BlogVault',
 
 // === WordPress Heartbeat ===
 'heartbeat_' => 'WordPress Heartbeat',
@@ -1333,27 +1409,18 @@ return [
 'pmxe_' => 'WP All Export',
 'wp_all_export_' => 'WP All Export',
 
-// === WP All Import ===
-'ibx_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
-'pmxi_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
-'wp_all_import_' => ['name' => 'WP All Import', 'slug' => 'wp-all-import'],
-'wpai_' => [
-['name' => 'AI', 'slug' => 'ai'],
-['name' => 'WP All Import', 'slug' => 'wp-all-import'],
-],
-
 // === WP Armour - Honeypot Anti Spam ===
 '_wpa_' => 'WP Armour - Honeypot Anti Spam',
 'wpa-' => 'WP Armour - Honeypot Anti Spam',
 'wpa_' => 'WP Armour - Honeypot Anti Spam',
 
-// === Asset CleanUp === *
-'wpacu_' => ['name' => 'Asset CleanUp', 'slug' => 'wp-asset-clean-up'],
-'wpassetcleanup' => ['name' => 'Asset CleanUp', 'slug' => 'wp-asset-clean-up'],
-
 // === WP Cerber ===
 'cerber_' => ['name' => 'WP Cerber', 'slug' => 'wp-cerber'],
 'wp_cerber_' => ['name' => 'WP Cerber', 'slug' => 'wp-cerber'],
+
+// === WP Change Email Sender ===
+'wpces_' => ['name' => 'WP Change Email Sender', 'slug' => 'wp-change-email-sender'],
+'wp_change_email_sender_' => ['name' => 'WP Change Email Sender', 'slug' => 'wp-change-email-sender'],
 
 // === WP Contact Form Zoho Pro ===cf7-zoho-pro
 'vxcf_zoho_' => ['name' => 'WP Contact Form Zoho Pro', 'slug' => 'cf7-zoho-pro'],
@@ -1426,11 +1493,6 @@ return [
 'umbrella_' => 'WP Umbrella',
 'wphealth_version' => 'WP Umbrella',
 
-// === WP-Optimize ===
-'tm_' => ['name' => 'WP-Optimize', 'slug' => 'wp-optimize'],
-'wp-optimize' => ['name' => 'WP-Optimize', 'slug' => 'wp-optimize'],
-'wpo_' => ['name' => 'WP-Optimize', 'slug' => 'wp-optimize'],
-
 // === WPBakery Page Builder ===
 'js_composer_' => ['name' => 'WPBakery Page Builder', 'slug' => 'js_composer'],
 'vc_' => ['name' => 'WPBakery Page Builder', 'slug' => 'js_composer'],
@@ -1451,7 +1513,6 @@ return [
 'wpforms_' => ['name' => 'WPForms', 'slug' => 'wpforms-lite'],
 
 // === WPML ===
-'icl_' => 'WPML',
 'sitepress_' => 'WPML',
 'wpml_' => 'WPML',
 
@@ -1460,12 +1521,6 @@ return [
 
 // === WS Form ===
 'wsf_' => ['name' => 'WS Form', 'slug' => 'ws-form'],
-
-// === YITH WooCommerce Gift Cards ===
-'gift_card' => 'YITH WooCommerce Gift Cards',
-'giftcard' => 'YITH WooCommerce Gift Cards',
-'yith_wcan_' => 'YITH WooCommerce Gift Cards',
-'ywgc_' => 'YITH WooCommerce Gift Cards',
 
 // === Yoast Duplicate Post ===
 'duplicate_post_' => 'Yoast Duplicate Post',
@@ -1483,5 +1538,4 @@ return [
 
 // === Zendesk Chat ===
 'zopim_' => 'Zendesk Chat',
-
 ];

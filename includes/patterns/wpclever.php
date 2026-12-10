@@ -86,11 +86,13 @@ defined('CBDC_WPCLEVER_SUITE') || define('CBDC_WPCLEVER_SUITE', [
 ['name' => 'WPC Variations Grid for WooCommerce', 'slug' => 'wpc-variations-grid'],
 ['name' => 'WPC Variations Radio Buttons for WooCommerce', 'slug' => 'wpc-variations-radio-buttons'],
 ['name' => 'WPC Variations Table for WooCommerce', 'slug' => 'wpc-variations-table'],
+
+['name' => 'Filter Everything — WordPress & WooCommerce Filters', 'slug' => 'filter-everything'],
 ]);
 
 return [
 /** ================= WPClever (common prefixes) ================= */
-'_transient_wpclever_plugins' => CBDC_WPCLEVER_SUITE,
+'wpclever_plugins' => CBDC_WPCLEVER_SUITE,
 'wpc_logs' => CBDC_WPCLEVER_SUITE,
 'wpc_' => CBDC_WPCLEVER_SUITE,
 'wpc-' => CBDC_WPCLEVER_SUITE,

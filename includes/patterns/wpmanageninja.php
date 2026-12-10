@@ -5,6 +5,7 @@ return [
     '_fluentform_' => ['name' => 'Fluent Forms', 'slug' => 'fluentform'],
     'ff_' => ['name' => 'Fluent Forms', 'slug' => 'fluentform'],
     'fluentform_' => ['name' => 'Fluent Forms', 'slug' => 'fluentform'],
+    'widget_fluentform_' => ['name' => 'Fluent Forms', 'slug' => 'fluentform'],
 
     /** ================= Fluent PDF Generator ================= */
     'fluent_pdf_' => ['name' => 'Fluent PDF Generator', 'slug' => 'fluentforms-pdf'],
@@ -16,12 +17,7 @@ return [
     '__fluent_security_' => ['name' => 'FluentAuth', 'slug' => 'fluent-security'],
     'fls_' => ['name' => 'FluentAuth', 'slug' => 'fluent-security'],
     'fluent_auth_' => ['name' => 'FluentAuth', 'slug' => 'fluent-security'],
-
-    /** ================= FluentAuth / Fluent Forms ================= */
-    'widget_fluentform_' => [
-        ['name' => 'FluentAuth', 'slug' => 'fluent-security'],
-        ['name' => 'Fluent Forms', 'slug' => 'fluentform'],
-    ],
+    'widget_fluentform_' => ['name' => 'FluentAuth', 'slug' => 'fluent-security'],
 
     /** ================= FluentBooking ================= */
     'fcal_' => ['name' => 'FluentBooking', 'slug' => 'fluent-booking'],
